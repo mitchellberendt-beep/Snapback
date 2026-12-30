@@ -27,7 +27,7 @@ public sealed class Settings
     /// <summary>What Vegas calls Disable resample: frames are repeated or skipped, never blended together.</summary>
     public bool NoResample { get; set; } = true;
     public string ProjectFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Snapback Projects"); /// <summary>Where Add audio opens. Downloads, unless it was changed in Settings.</summary>
-    public string AudioFolder { get; set; } = Downloads; public bool AudioMoved { get; set; } static string Downloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+    public List<string> SoundsUsed { get; set; } = []; public string AudioFolder { get; set; } = Downloads; public bool AudioMoved { get; set; } static string Downloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
     /// <summary>Which tracks show a waveform: "first", "all", "pick" or "off". The last one that was on comes back with L, L.</summary>
     public string WaveMode { get; set; } = "first"; public string WaveLast { get; set; } = "first"; public List<int> WavePick { get; set; } = [0];
     /// <summary>How new projects are named: "plain", "date" or "game".</summary>

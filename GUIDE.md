@@ -30,7 +30,10 @@
 - Slowed sound gets lower and sped-up sound gets higher, in View and Edit. Frames are never blended (Disable resample). Both can be changed in **Settings**.
 - **Waveforms** chooses which tracks show one: the first (the default), all, or the ones you pick. Tap **L** twice to switch them on and off. The mouse wheel, with or without **Ctrl**, makes the timeline wider or tighter around the mouse. **Shift** + wheel scrolls.
 - **Ctrl + mouse wheel** on the picture zooms in or out around the mouse, in View and in Edit. Drag to move around while zoomed in; a plain click still plays or pauses. **Reset view** shows beside the player buttons while it is zoomed, or press **Ctrl+0**. It only changes what you see, never the clip or a render.
-- Drop an MP3 on the bottom lane to add music or sound effects. **Add audio** opens your Downloads folder; change that in Settings.
+- **Import** (**Ctrl+I**) brings in music, soundboard clips, sound effects and videos. It opens a normal Windows file window, so you can get to any folder or drive and pick several files at once. It starts in Downloads; change that in **Settings**.
+- Imported music and sounds land at the red line. Videos go after your last clip.
+- Rest the mouse on **Import** for the sounds you used recently and the newest ones in that folder. One click adds them at the red line.
+- You can also drag files in from File Explorer. Drop music and sounds on the bottom lane.
 - Drag a clip from the list and the timeline shows where it will land.
 - Drag the line beside the right-hand panel, or the one above the timeline, to resize them. The Edit tab keeps those proportions when the window changes size.
 - Right-click anything for everything else.

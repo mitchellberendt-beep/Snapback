@@ -34,7 +34,7 @@ public static class Paths
     static readonly HashSet<string> A = new(StringComparer.OrdinalIgnoreCase) { ".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wma" };
     public static bool IsVideo(string p) => V.Contains(System.IO.Path.GetExtension(p));
     public static bool IsAudio(string p) => A.Contains(System.IO.Path.GetExtension(p));
-    public static IEnumerable<string> VideoExtensions => V;
+    public static IEnumerable<string> VideoExtensions => V; public static string Kinds(bool audio, bool video) => string.Join(";", (audio ? A : []).Concat(video ? V : []).Select(x => "*" + x));
     /// <summary>A path that does not exist yet: "name.ext", "name (2).ext", ...</summary>
     public static string Unique(string path)
     {

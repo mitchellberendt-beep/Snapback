@@ -30,7 +30,7 @@ public partial class MainWindow
         Hovers("Split", () => Rows("Split", [Ui.Item("\uE8C6", "Split at the red line", "S", Split, Any), Ui.Item("\uE76B", "Trim start to the red line", "[", () => TrimTo(true), Any), Ui.Item("\uE76C", "Trim end to the red line", "]", () => TrimTo(false), Any), new Separator(), Ui.Item("\uE8C6", "Make the highlighted part its own clip", "S", OwnClip, Any && Lit), Ui.Item("\uE7A8", "Keep only the highlighted part", null, KeepRange, Any && Lit), Ui.Item("\uE722", "Add a freeze frame here", null, Freeze, Any)]));
         Hovers("Delete", () => Rows("Delete", [Ui.Item("\uE74D", Lit ? "Remove the highlighted part" : "Delete and close the gap", "Del", DeleteSel, Lit || Line.Selected is not null), Ui.Item("\uE75C", "Remove it and leave blank space", "Shift+Del", BlankLit, Any && Lit), new Separator(), Ui.Item("\uE8C6", "Close all gaps", null, CloseGaps, _p.HasGaps)]));
         Hovers("crop", CropMenu); Hovers("trans", TransMenu); Hovers("fx", FxMenu);
-        Hovers("Waveforms", () => Rows("Waveforms", WaveItems()), true); Hovers("Add audio", AudioMenu);
+        Hovers("Waveforms", () => Rows("Waveforms", WaveItems()), true); Hovers("Import", ImportMenu);
         Hovers("Loop", () => Rows("Loop", [Ui.Item("\uE8EE", LoopOn ? "Stop looping" : "Loop the highlighted part", null, () => LoopLit(!LoopOn), Lit || LoopOn), Ui.Item("\uE768", "Play the highlighted part", null, PlayLit, Lit), new Separator(), Ui.Item("\uE8B3", "Highlight everything", "Ctrl+A", LightAll, Any), Ui.Item("\uE711", "Clear the highlight", "Esc", () => Light(null), Lit)]));
         Hovers("Projects", () => Rows("Projects", ProjectItems()), true); Hovers("Save", () => Rows("Save", [Ui.Item("\uE74E", "Save project", "Ctrl+S", SaveFile, Full), Ui.Item("\uE792", "Save project as…", "Ctrl+Shift+S", SaveFileAs, Full), new Separator(), Ui.Item("\uE838", "Show project in folder", null, () => { if (_p.File is { } f && File.Exists(f)) Reveal(f); }, _p.File is { } g && File.Exists(g))])); _tb["View"] = _viewBtn; Hovers("View", () => Rows("View", ViewItems()));
         Hovers("Fit", () => Rows("Zoom the timeline", [Ui.Item("\uE9A6", "Fit everything", null, () => Line.Fit(), Any), Ui.Item("\uE8B3", "Fit the highlighted part", null, () => { if (Line.Range is not { } r) return; Line.Pps = Math.Clamp((Line.ActualWidth - 80) / Math.Max(0.05, r.b - r.a), 0.02, 2400); Line.Scroll = Math.Max(0, r.a * Line.Pps - 40); Line.Refresh(); }, Lit)]));
@@ -48,7 +48,7 @@ public partial class MainWindow
     void Fill(Panel s, IEnumerable<object> items)
     {
         foreach (var o in items)
-        {
+        { if (o is TextBlock tb0) { s.Children.Add(tb0); continue; }
             if (o is Separator) { s.Children.Add(new Border { Height = 1, Background = Ui.R("Line"), Margin = new Thickness(2, 4, 2, 4) }); continue; } if (o is not MenuItem m) continue;
             if (m.Items.Count > 0) { s.Children.Add(Ui.Text((m.Header as string ?? "").Trim(), true, 11.5)); ((FrameworkElement)s.Children[^1]).Margin = new Thickness(8, 5, 0, 1); var subs = m.Items.Cast<object>().Take(6).ToList(); m.Items.Clear(); Fill(s, subs); continue; }
             var d = new DockPanel { LastChildFill = true }; var ic = new Border { Width = 26 }; void Icon() { var i = m.Icon as UIElement; m.Icon = null; ic.Child = i; } Icon(); d.Children.Add(ic); if (m.InputGestureText is { Length: > 0 } k) { var t = Ui.Text(k, true, 11.5); t.Margin = new Thickness(10, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(t, Dock.Right); d.Children.Add(t); }
@@ -78,9 +78,11 @@ public partial class MainWindow
         InMenu(s, () => Tiles(QuickList(), d => (d.Icon, d.Name, d.From, d.To, l.Any(f => f.Type == d.Id), l.Any(f => f.Type == d.Id) ? "Take it off" : "Add " + d.Name), d => { CloseQuick(); if (Any) AddFx(d.Id, c); else Say("Add a clip to the timeline first."); }));
         Fill(s, [new Separator(), Ui.Item("\uE790", "All effects…", "E", () => SetTool("fx"), Any)]); return s;
     }
-    FrameworkElement AudioMenu()
+    FrameworkElement ImportMenu()
     {
-        var l = new List<object> { Ui.Item("\uE8E5", "Choose a file…", null, AddAudioDialog) }; try { var f = new DirectoryInfo(S.AudioFolder).EnumerateFiles().Where(x => Paths.IsAudio(x.FullName)).OrderByDescending(x => x.LastWriteTimeUtc).Take(6).ToList(); if (f.Count > 0) { l.Add(new Separator()); foreach (var x in f) l.Add(Ui.Item("\uE8D6", Path.GetFileNameWithoutExtension(x.Name), null, () => AddToTimeline([x.FullName], Eng?.Position))); } } catch { }
-        return Rows("Add audio at the red line", l);
+        var l = new List<object> { Ui.Item("\uE8E5", "Choose files…", "Ctrl+I", ImportDialog) }; void Sounds(string title, IEnumerable<string> files) { var f = files.ToList(); if (f.Count == 0) return; l.Add(new Separator()); l.Add(new TextBlock { Text = title, FontSize = 12, FontStyle = FontStyles.Italic, Foreground = Ui.R("Dim"), Margin = new Thickness(12, 2, 0, 3) }); foreach (var x in f) l.Add(Ui.Item("\uE8D6", Path.GetFileNameWithoutExtension(x), null, () => AddToTimeline([x]))); }
+        var used = S.SoundsUsed.Where(File.Exists).Take(6).ToList(); Sounds("Used recently", used);
+        try { Sounds("New in " + Path.GetFileName(S.AudioFolder.TrimEnd('\\')), new DirectoryInfo(S.AudioFolder).EnumerateFiles().Where(x => Paths.IsAudio(x.FullName) && !used.Contains(x.FullName, StringComparer.OrdinalIgnoreCase)).OrderByDescending(x => x.LastWriteTimeUtc).Take(6).Select(x => x.FullName)); } catch { }
+        return Rows("Import", l);
     }
 }

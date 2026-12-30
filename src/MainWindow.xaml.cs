@@ -32,7 +32,7 @@ public partial class MainWindow : Window
         _docks = [new(PlayRow, 0.15, 6), new(SpeedRow, 0.2, 7), new(ClipBtns, 0.16, 6), new(SizeRow, 0.16, 6), new(TrackRow, 0.06, 4), new(TagRow, 0.07, 4)]; CtlRow.SizeChanged += (_, _) => { Space(); Soon("tags", BuildTags, 120); };
         BuildTracks(); Bar.Scrub += (t, done) => { _barMoved = true; ScrubTo(t, done); }; Bar.Menu += t => Ui.Popup(SectionMenu(t));
         Video.Ready += h => { _v = new Mpv(h); _v.Failed += m => Say("This file couldn't be played: " + m, true); _v.Restarted += AfterSeek; _v.FileLoaded += ApplySound; _v.EofReached += () => { if (_v.Eof) UpdatePlay(); }; _v.Set("loop-file", S.Loop ? "inf" : "no"); ApplySound(); if (_pending is { } p) { _pending = null; Open(p); } };
-        InitZoom(); Video.LeftDown += () => { Refocus(); if (Environment.TickCount64 < _calm) return; if (_mini) DragWindow(); else TogglePlay(); }; Video.DoubleClick += () => { if (Environment.TickCount64 < _calm) return; if (_mini) { Mini(false); return; } TogglePlay(); FullScreen(!_full); }; Video.RightClick += () => { if (_path is { } p) Ui.Popup(ClipMenu(p, true)); }; Video.MouseMoved += _ => Awake();
+        InitBar(); InitZoom(); Video.LeftDown += () => { Refocus(); if (Environment.TickCount64 < _calm) return; if (_mini) DragWindow(); else TogglePlay(); }; Video.DoubleClick += () => { if (Environment.TickCount64 < _calm) return; if (_mini) { Mini(false); return; } TogglePlay(); FullScreen(!_full); }; Video.RightClick += () => { if (_path is { } p) Ui.Popup(ClipMenu(p, true)); }; Video.MouseMoved += _ => Awake();
         Library.I.Changed += () => Dispatcher.BeginInvoke(() => Soon("pend", Pending, 1200)); Soon("pend", Pending, 1500); _files.OneClick = () => !Editing; _files.Clip.Busy = () => Editing ? Eng?.Playing == true : _v is { Paused: false, Eof: false, Loaded: true } && S.Volume > 0; _files.Clip.Small = () => !Big; _files.Clip.Edge = () => _fly is { IsOpen: true } ? _flyBox.PointToScreen(new Point(_flyBox.ActualWidth, 0)).X : null; _files.FullAt += (p, t) => { _calm = Environment.TickCount64 + GetDoubleClickTime(); Open(p); if (_v is not { } v || t < 0.05) return; void At() { v.FileLoaded -= At; if (_path == p) v.Seek(t); } v.FileLoaded += At; }; _files.Rename += Rename; _files.Open += p => { if (Editing) AddToTimeline([p]); else Open(p); }; _files.ContextFor += p => Ui.Popup(ClipMenu(p, false)); _files.SortAll += SortAll; FirstScreen(); Library.I.Moved += OnMoved;
         Exporter.Finished += j => { QueueState(); if (S.CopyAfterExport || j.O.CopyAfter) CopyFile(j.Output); if (j.O.CopyAfter) { Learn(j); Say("Ready and copied. Click your Discord chat and press Ctrl+V."); } else Say($"Exported {j.Title}" + (S.CopyAfterExport ? ", and copied so you can paste it" : "")); };
         _sayTimer.Tick += (_, _) => { _sayTimer.Stop(); Status.Text = ""; }; _idle.Tick += (_, _) => { _idle.Stop(); if (_full) { Video.HideCursor = true; if (_fsBar is { IsMouseOver: false }) _fsBar.Hide(); } };
@@ -300,7 +300,26 @@ public partial class MainWindow : Window
         else { Topmost = false; WindowStyle = WindowStyle.SingleBorderWindow; Chrome(true); Left = _was.X; Top = _was.Y; Width = _was.Width; Height = _was.Height; WindowState = _wasState; } BtnMini.Content = on ? "\uE740" : "\uE73F"; BtnMini.ToolTip = on ? "Back to the full window  (T)" : "Mini player, always on top  (T)"; BtnFull.Visibility = vis; Activate(); Soon("focus", Refocus, 150);
     }
     [DllImport("user32")] static extern bool ReleaseCapture(); [DllImport("user32")] static extern IntPtr SendMessageW(IntPtr h, int m, IntPtr w, IntPtr l);
-    void DragWindow() { ReleaseCapture(); SendMessageW(new WindowInteropHelper(this).Handle, 0xA1, 2, 0); }
+    // ---- the whole top bar moves the window
+    Point? _barAt;
+    /// <summary>Press anything on the top bar and move, and the window comes along. Without moving it is still a normal click.</summary>
+    void InitBar()
+    {
+        TopBar.PreviewMouseLeftButtonDown += (_, e) => BarDown(e.OriginalSource as DependencyObject, e.GetPosition(TopBar));
+        TopBar.PreviewMouseLeftButtonUp += (_, _) => _barAt = null;
+        TopBar.PreviewMouseMove += (_, e) => { if (BarMove(e.GetPosition(TopBar), e.LeftButton == MouseButtonState.Pressed)) { e.Handled = true; Mouse.Capture(null); DragWindow(); } };
+    }
+    void BarDown(DependencyObject? on, Point at)
+    {
+        while (on is not null and not ButtonBase) on = on is Visual ? VisualTreeHelper.GetParent(on) : LogicalTreeHelper.GetParent(on);
+        _barAt = on is ButtonBase b && b.Parent == BtnMax.Parent ? null : at;
+    }
+    bool BarMove(Point at, bool held)
+    {
+        if (_barAt is not { } g) return false; if (!held) { _barAt = null; return false; }
+        if (Math.Abs(at.X - g.X) < 6 && Math.Abs(at.Y - g.Y) < 6) return false; _barAt = null; return true;
+    }
+    public void DragWindow() { ReleaseCapture(); GetCursorPos(out var at); SendMessageW(new WindowInteropHelper(this).Handle, 0xA1, 2, (at.y << 16) | (at.x & 0xFFFF)); }
 
     // ------------------------------------------------------------ keyboard
     void OnKey(object _, KeyEventArgs e)

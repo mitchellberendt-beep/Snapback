@@ -24,7 +24,7 @@ public sealed class Tour : Window
     public Tour(MainWindow main, List<Step> steps)
     {
         _main = main; _steps = steps; Owner = main; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; ThemeMode = ThemeMode.None; FontFamily = Caps.Font; Foreground = Ui.R("Fg"); Title = "Snapback tour"; UseLayoutRounding = true;
-        _sheet.Children.Add(_dim); _sheet.Children.Add(_ring); _sheet.Children.Add(_card); Content = _sheet; _tick.Tick += (_, _) => Tick(); Loaded += (_, _) => { Go(0); _tick.Start(); }; PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; End(false); } }; Closed += (_, _) => { _tick.Stop(); if (!_over) { _over = true; Ended?.Invoke(false); } }; Fit();
+        _sheet.Children.Add(_dim); _sheet.Children.Add(_ring); _sheet.Children.Add(_card); Content = _sheet; _tick.Tick += (_, _) => Tick(); _dim.MouseLeftButtonDown += (_, e) => { if (e.GetPosition(_sheet).Y < 52) _main.DragWindow(); }; main.LocationChanged += (_, _) => { if (!_over) Fit(); }; Loaded += (_, _) => { Go(0); _tick.Start(); }; PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; End(false); } }; Closed += (_, _) => { _tick.Stop(); if (!_over) { _over = true; Ended?.Invoke(false); } }; Fit();
     }
     void Fit()
     {
@@ -141,7 +141,8 @@ public partial class MainWindow
             new("Editing", "Highlight a part", "Drag across the time ruler, the sound or any blank spot.", () => Where(LineBox), "Try it: drag across the sound", () => Line.Range is { } r && r.b - r.a > 0.3, () => { PracticeEdit(); Light(null); }),
             new("Editing", "Do something with it", "Cut it out, keep only it, make it slow motion, zoom in or fade it. It's all here, and on a right-click.", () => Where(PropPane), null, null, () => { PracticeEdit(); if (Line.Range is null && _practice is not null) Light((3, 6)); }),
             new("Editing", "Split and trim", "S cuts at the orange line. Drag the edge of a clip's picture to trim it. Delete removes a piece and closes the gap. Ctrl+Z undoes anything.", () => Where(LineBox), "Try it: press S", () => _p.Clips.Count != n, () => { PracticeEdit(); Light(null); n = _p.Clips.Count; if (Eng is { } g && _p.Length > 4) { double t = _p.Length / 2; g.Seek(t); Line.SetPosition(t, true); } if (ShowActivated) { Activate(); Refocus(); } }),
-            new("Editing", "Crop, transitions and effects", "Click one and everything shows live as you change it. The music button adds sound of your own.", () => Where(EditTools), null, null, PracticeEdit)
+            new("Editing", "Import music and sounds", "Import opens a normal Windows file window, so you can get to any folder or drive. Music and sounds land at the orange line, and videos go after your last clip. Rest the mouse on it for sounds you used before.", () => Where(_tb["Import"]), null, null, PracticeEdit),
+            new("Editing", "Crop, transitions and effects", "Click one and everything shows live as you change it.", () => Where(EditTools), null, null, PracticeEdit)
         ];
     }
     List<Step> StepsRender() =>

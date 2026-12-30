@@ -92,7 +92,7 @@ public sealed class Timeline : FrameworkElement
         for (double t = Math.Floor(T(0) / st) * st; X(t) < W; t += st) { double x = Math.Round(X(t)) + 0.5; d.DrawLine(Grid, new Point(x, 14), new Point(x, H)); d.DrawText(Tx(Ui.Time(t + 1e-6, st < 1), 10.5, Dim), new Point(x + 4, 6)); }
 
         if (P.Clips.Count == 0) d.DrawText(Tx("Drag clips here from the file list, or from File Explorer", 13, Dim, Hint), new Point(18, Top + 20));
-        if (P.Audio.Count == 0) d.DrawText(Tx("Drop music or sound effects here", 12, Dim, Hint), new Point(18, MusicY + 12));
+        if (P.Audio.Count == 0) d.DrawText(Tx("Drop music or sound effects here, or click Import", 12, Dim, Hint), new Point(18, MusicY + 12));
 
         for (int i = 0; i < P.Clips.Count; i++) { var r = RC(i); if (r.Right < 0 || r.Left > W) continue; if (_m == M.Move && _insert >= 0 && P.Clips[i] == _c) d.PushOpacity(0.45); else d.PushOpacity(1); DrawClip(d, P.Clips[i], r, W); d.Pop(); }
         for (int i = 1; i < P.Clips.Count; i++) if (P.Clips[i].Over > 0 && _insert < 0) DrawTrans(d, i, W);

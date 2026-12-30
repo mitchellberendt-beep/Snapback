@@ -19,7 +19,7 @@ public partial class MainWindow
     List<object> FileItems()
     {
         bool have = _p.Clips.Count + _p.Audio.Count > 0; var l = new List<object> { Ui.Item("\uE7C3", "New project", Editing ? "Ctrl+N" : null, NewProject), Ui.Item("\uE8E5", "Open project…", Editing ? "Ctrl+O" : null, OpenFileDialog), Ui.Sub("\uE81C", "Open recent project", RecentItems()), new Separator() };
-        l.Add(Ui.Item("\uE714", Editing ? "Add clips to the timeline…" : "Open a clip…", Editing ? null : "Ctrl+O", OpenDialog)); if (Editing) l.Add(Ui.Item("\uE8D6", "Add audio…", null, AddAudioDialog)); l.Add(new Separator());
+        l.Add(Ui.Item("\uE714", Editing ? "Add clips to the timeline…" : "Open a clip…", Editing ? null : "Ctrl+O", OpenDialog)); if (Editing) l.Add(Ui.Item("\uE8B5", "Import music, sounds and videos…", "Ctrl+I", ImportDialog)); l.Add(new Separator());
         l.Add(Ui.Item("\uE74E", "Save project", Editing ? "Ctrl+S" : null, SaveFile, have)); l.Add(Ui.Item("\uE792", "Save project as…", Editing ? "Ctrl+Shift+S" : null, SaveFileAs, have)); if (Editing) l.Add(Ui.Item("\uE711", "Close project", null, () => CloseProject(_tab))); l.Add(Ui.Item("\uE838", "Show project in folder", null, () => Reveal(_p.File!), _p.File is { } f && File.Exists(f))); l.Add(new Separator());
         l.Add(Ui.Item("\uEDE1", "Render…", "Ctrl+E", () => Export_Click(this, new()), Editing ? have : _path is not null)); l.Add(Ui.Item("\uE81C", "Render Queue", null, () => RenderQueue_Click(this, new()))); l.Add(new Separator());
         l.Add(Ui.Item("\uE713", "Settings", null, () => Dialogs.Options(this))); l.Add(Ui.Item("\uE765", "Keyboard shortcuts", null, () => Dialogs.Keys(this))); l.Add(new Separator()); l.Add(Ui.Item("\uE8BB", "Exit", "Alt+F4", Close)); return l;
