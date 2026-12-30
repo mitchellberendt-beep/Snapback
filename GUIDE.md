@@ -1,0 +1,132 @@
+# Snapback
+
+## Getting started
+- **Help**, at the top, has the tour, these instructions and updates.
+- Your clips folder is in **Settings**, the gear at the top right.
+
+## Make it your video player (once)
+1. Open Snapback and click the gear, top right.
+2. Click **Make this my video player…**. This also adds it to the Start menu.
+3. In the Windows page that opens, set **.mp4** to Snapback.
+
+## Watching
+- Click a folder or clip in the list to open it. On the Edit tab, double-click a clip or drag it to add it to the timeline. Double-click a clip's name to rename it. Click the video to pause, double-click it for full screen.
+- The buttons under the video are the audio tracks. Every clip starts on Full Mix. Right-click one to rename it.
+- Only the audio tracks a clip really has are listed.
+- In a small window the list hides. A little gray bar shows at the left edge; move the mouse there and the list slides in.
+- Star, rename, move, screenshot, Copy for Discord and delete are at the bottom right. A narrow window hides the ones you use least; right-click the video for all of them. Delete goes to the Recycle Bin and always asks.
+- A blue **Move to (game)** button appears when a clip isn't in its game's folder yet. It still knows the game after you rename the clip.
+- **Sort clips into game folders** at the bottom of the list shows everything it would move before it does.
+- The star above the list shows only your favorites, in both tabs.
+- Press **I** and **O** to mark a section, then right-click the video, **Save section as**: soundboard MP3, Discord, GIF or lossless trim.
+
+## Editing
+- Click **Edit** and the clip you were watching is already on the timeline.
+- **S** splits. Drag the edge of a clip's picture to trim; the trimmed part stays as blank space, so nothing else moves. **Delete** removes a piece and closes the gap. **Ctrl+Z** undoes.
+- To close blank space, click it and press **Delete**, or right-click for **Close all gaps**. You can also drag a clip along into it.
+- Blank space between clips exports as black and silent. Blank space at the very start is skipped, unless added audio plays there.
+- Drag the small dots at a clip's top corners to fade its sound in or out.
+- Hold **Ctrl** and drag either edge of a clip to change its speed, like in Vegas. Drag out to slow it down, in to speed it up. The other edge stays put.
+- Slowed sound gets lower and sped-up sound gets higher, in View and Edit. Frames are never blended (Disable resample). Both can be changed in **Settings**.
+- **Waveforms** chooses which tracks show one: the first (the default), all, or the ones you pick. Tap **L** twice to switch them on and off. The mouse wheel, with or without **Ctrl**, makes the timeline wider or tighter around the mouse. **Shift** + wheel scrolls.
+- **Ctrl + mouse wheel** on the picture zooms in or out around the mouse, in View and in Edit. Drag to move around while zoomed in; a plain click still plays or pauses. **Reset view** shows beside the player buttons while it is zoomed, or press **Ctrl+0**. It only changes what you see, never the clip or a render.
+- Drop an MP3 on the bottom lane to add music or sound effects. **Add audio** opens your Downloads folder; change that in Settings.
+- Drag a clip from the list and the timeline shows where it will land.
+- Drag the line beside the right-hand panel, or the one above the timeline, to resize them. The Edit tab keeps those proportions when the window changes size.
+- Right-click anything for everything else.
+- **Preview as YouTube or TikTok**: the two big buttons on the right, or press **V**. In TikTok view you can set size, position and blur, and it all carries into the render.
+- The TikTok safe zone shows what the app's buttons and caption will cover. It never appears in the render.
+- Drag the red line while it plays and it carries on from where you let go. If it was paused, it stays paused.
+- Your original clips are never changed.
+
+**Opacity**
+- The fader on the **Video** track dims the whole picture. A clip's own **Opacity** is in the panel on the right.
+- Drag the white dots at the top corners of a clip's picture to fade in from black or out to black. The dots on the sound still fade the sound.
+
+**Highlighting a part**
+- Drag across the time ruler at the top, a clip's sound, or any empty space on the timeline. Hold **Shift** to highlight from anywhere, pictures included. Dragging a clip's picture still moves the clip.
+- To scrub, drag the red line or its handle. It lights up under the mouse. A plain click anywhere moves it there.
+- It catches on the edges of clips, transitions and markers. Hold **Alt** to stop that.
+- Drag the yellow ends to adjust it. **Esc** or a click outside clears it. **Ctrl+A** highlights everything. **I** and **O** set the start and end at the red line.
+- The panel on the right, or a right-click on the highlight, has everything you can do with it: play or loop it, make it its own clip (**S**), remove it (**Delete**), leave blank space (**Shift+Delete**), keep only it, duplicate it, add a slow motion replay, volume, mute, fades, speed, zoom, crop and effects.
+- **Ctrl+C**, **Ctrl+X** and **Ctrl+V** copy, cut and paste at the red line, between open projects too.
+- **Quick render** starts right away with your saved settings. The render buttons below it open the render window, set to the highlighted part.
+- Removing or adding time doesn't move added music.
+
+**Markers**
+- **M** leaves a numbered marker on the exact frame. **M** on the same frame takes it away.
+- **Shift + left or right arrow** jumps between markers. **1 to 9** goes straight to that one. In Edit, **Shift + 1 to 8** turns the audio tracks on or off.
+- Drag a marker to move it, right-click it to name or remove it. Mute is **Shift + M** in Edit.
+
+**Projects**
+- **Save** or **Ctrl+S** keeps an edit as its own file. **Ctrl+Shift+S** saves another version under a new name.
+- Open projects sit side by side at the top. Click a name to switch. The x, or a middle-click, closes one. Each keeps its own undo history.
+- A yellow **Not saved** flag, or a yellow dot on another tab, means there are changes that aren't in a file yet. Snapback asks before you close one.
+- The save window can add the date, or the game and date, to the name.
+- The **File** menu, top left, has everything for projects, exporting and settings.
+- **Projects**, on the right above the timeline, has New, Open, Open recent project and Save as.
+- Edits you never saved as a file are still kept under **Open recent project**.
+- A project remembers where your clips are. It doesn't contain them, so keep the clips.
+
+## Tags and filters
+- Under the video, click a game to tag the clip, or **G** for the full list. Click the tag again to take it off.
+- Highlight, Goofy and Moment can be combined. Gray means off, colored means on. Add your own from the tag menu.
+- **Update folders** (the folder button above the list) moves tagged clips into matching folders on your drive, such as Fortnite, then Goofy inside it. It lists every move first and nothing happens until you confirm. Open it again to undo the last update, until you close Snapback.
+- The funnel above the clip list filters by game, type, tag and date. Filters stack; click a chip to drop it.
+- Rest the mouse on a clip for a small player beside it. In View, one click anywhere on it opens the clip at that spot, the time bar included. In Edit, a double-click adds it to the timeline. In a smaller window the player is much smaller. The big picture never moves for it. Move along the time bar under the picture to scrub; in View, clicking it opens the clip right there. Crossing the picture or the bar on your way out changes nothing. It stays silent while the main player is playing sound. It plays on by itself when the mouse rests.
+- **Rendered Projects**, at the top of the clip pane, lists everything in your exports folder. A render opened from File Explorer shows up there too. Deleting or pressing next only ever moves to another render, never to a clip.
+- Renders open on their own **Final preview** tab, whether you open them from the Render Queue, the list or File Explorer. Your clip in View stays where you left it. Close the tab with its x.
+- Rest the mouse on a folder to peek inside.
+
+## Discord
+- **Copy for Discord** tells you how long it will take, makes a version that fits, and copies it. Click your chat and press **Ctrl+V**. A clip that is already small enough is copied right away.
+
+## Render Queue
+- **Render Queue** is a tab beside Edit. It shows what is rendering, what is waiting and every earlier render with its folder. The tab shows the percentage while you work. Press Esc to go back.
+- **Post to YouTube** or **TikTok** opens the upload page and copies the file, so you can paste or pick it there.
+
+## Crop, transitions and effects
+Everything here shows live while you drag, and the render looks the same as the preview.
+
+**Crop (C)**
+- **Whole video** lies over the entire timeline, across every cut. **One clip** only affects that clip. The small crop button at a clip's top right corner opens it for that clip.
+- Drag the box: corners resize, inside moves, just outside a corner turns it. Hold **Ctrl** to change its shape, **Alt** to resize from the middle. The mouse wheel zooms.
+- Scrub to a moment and move the box. A key is made there, and the crop glides from key to key.
+- On the keyframe strip, the mouse wheel zooms in to single frames. Drag a key to move it, right-click it to choose how it moves, **Delete** removes it. **A** adds a key.
+
+**Transitions (X)**
+- Drag one clip over another and you get a crossfade.
+- Or rest the mouse on **Transitions** and click one: it goes on the cut nearest the red line, and the two clips overlap by themselves for half a second. Fast fade is shorter. Whips, flips, spins and others come with a sound, which you can change or switch off.
+- Click a transition on the timeline to change its length, or press **Delete** to remove it.
+
+**Effects (E)**
+- Rest the mouse on **Effects** for the ones you used last. The other editing buttons open a menu the same way.
+- Choose **This clip** or **Whole video**, then click an effect. Stack as many as you like. The eye switches one off for a moment.
+- Each whole-video effect has its own row above the clips. Click a row to open just that effect.
+- The small **fx** and crop buttons at a clip's top right corner open a window for that clip, with its picture before and after.
+- **Animate** makes an effect change over time. Move the red line, change a slider, and a key is made there.
+- **FX** and **Crops**, top left of the timeline, switch all of them off, in renders too. **All on** brings everything back.
+- **Toggle view**, by the zoom buttons, shows the picture before and after. While a crop or effects view is open it says **Back to normal view**.
+- Lossless export needs an edit without crops, transitions or effects.
+
+## Exporting
+- **YouTube**, **TikTok**, **Render both** and **Audio only (MP3)**, bottom right in Edit, open the render window with the usual settings filled in. Press Render or Enter to start.
+- Change size, frame rate, file type, codec, encoder, bitrate, sound and folder there. **Save as my default** keeps your choices for that format, and **Reset** brings the original ones back.
+- Progress, time left and the folder show in the **Render Queue** tab. Windows also shows a pop-up when everything is done.
+- YouTube files keep the clip's full size and frame rate. TikTok files are 1080x1920 and stay under about 280 MB so the phone app accepts them.
+- Click **Render**, top right, or press Ctrl+E, and pick a format. Only the tracks you have switched on are included.
+- Files go to your exports folder, which you can change in **Settings**, and are copied so you can paste them into Discord.
+- Sizes bigger than the clip are not listed. Earlier exports are never overwritten.
+
+The keyboard icon, top right, lists every shortcut.
+
+## The file list
+- Folders are sorted by their newest clip.
+- Open a clip from a new folder and Snapback offers to make that folder the default. All default folders are in Settings.
+- The rows on top are your most recent games, newest clip on the left. Scroll them with the mouse wheel or the arrows. Turn them off in the **...** menu.
+- Folders use the same icons you set in Windows File Explorer.
+
+## Updates
+- When there is a new version, a green **Update** button shows at the top right. Click it to download, then **Restart to update**. If you just close Snapback, the update is finished then.
+- Your settings, tags and projects stay as they are.
+- To stop Snapback from looking for new versions, untick it in **Settings**.

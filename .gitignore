@@ -1,0 +1,7 @@
+/app/
+/data/
+/release/
+/lib/libmpv-2.dll
+bin/
+obj/
+*.user

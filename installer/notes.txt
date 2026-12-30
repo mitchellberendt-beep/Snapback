@@ -1,0 +1,5 @@
+A short tour the first time you open it, and a Help tab
+Drag the orange line to scrub, and highlight from any blank spot
+Opacity and picture fades for clips
+Ctrl and mouse wheel zooms the picture and the timeline
+Finished videos have their own Rendered Projects tab
