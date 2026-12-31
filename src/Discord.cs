@@ -24,7 +24,7 @@ public sealed class Spinner : Grid
 public partial class MainWindow
 {
     async void DiscordView() { if (_path is null) return; bool plain = Bar.In is null && Bar.Out is null && _on.Count > 0 && _on[0] && _on.Skip(1).All(v => !v) && Math.Abs(_vol[0] - 1) < 0.01; if (plain && Fits(_path)) { CopyNow(_path); return; } if (await ViewProject() is { } x) DiscordCopy(x.p, x.r); }
-    void DiscordEdit() { if (_p.Clips.Count == 0) { Say("Add a clip to the timeline first."); return; } Eng?.Pause(); DiscordCopy(_p, Line.Range); }
+    void DiscordEdit() { StopRecording(); if (_p.Clips.Count == 0) { Say("Add a clip to the timeline first."); return; } Eng?.Pause(); DiscordCopy(_p, Line.Range); }
     /// <summary>For a finished render: copy it as it is when it is small enough.</summary>
     public async void DiscordFile(string path)
     {

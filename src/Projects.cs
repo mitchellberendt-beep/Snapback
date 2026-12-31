@@ -23,7 +23,7 @@ public partial class MainWindow
     void SaveFile() { Settle(); if (_p.File is { } f && File.Exists(f)) { if (WriteTo(f)) Say("Saved " + Path.GetFileName(f)); } else if (_p.Clips.Count + _p.Audio.Count == 0) Say("Add a clip to the timeline first."); else SaveWindow(false); }
     void SaveFileAs()
     {
-        if (_p.Clips.Count == 0 && _p.Audio.Count == 0) { Say("Add a clip to the timeline first."); return; } Settle(); Eng?.Pause(); SaveElsewhere(_p.File is null ? Styled(PlainName(), S.NameStyle) : _p.Name);
+        StopRecording(); if (_p.Clips.Count == 0 && _p.Audio.Count == 0) { Say("Add a clip to the timeline first."); return; } Settle(); Eng?.Pause(); SaveElsewhere(_p.File is null ? Styled(PlainName(), S.NameStyle) : _p.Name);
     }
     /// <summary>Saving under a new name starts a separate version. The earlier file stays as it was last saved.</summary>
     void SaveCopy(string file)

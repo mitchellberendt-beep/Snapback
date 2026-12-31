@@ -21,7 +21,7 @@ public sealed class PicZoom
         double z = Math.Clamp(Z * Math.Pow(1.0015, delta), 0.25, 16); if (Math.Abs(z - 1) < 0.05 || (Z - 1) * (z - 1) < 0) z = 1; if (z == Z) return; var a = Rect(); var b = Rect(z); if (a.W < 2 || a.H < 2) return;
         double qx = p.X - a.W / 2, qy = p.Y - a.H / 2, ox = qx - (qx - X * a.w) / a.w * b.w, oy = qy - (qy - Y * a.h) / a.h * b.h; Z = z; Put(ox, oy);
     }
-    void Move(double dx, double dy) { var r = Rect(); Put(X * r.w + dx, Y * r.h + dy); }
+    internal void Move(double dx, double dy) { var r = Rect(); Put(X * r.w + dx, Y * r.h + dy); }
     void Put(double ox, double oy) { var r = Rect(); if (r.w < 1 || r.h < 1) return; double mx = Math.Max(0, (r.w - r.W) / 2), my = Math.Max(0, (r.h - r.H) / 2); X = Math.Clamp(ox, -mx, mx) / r.w; Y = Math.Clamp(oy, -my, my) / r.h; _apply(); }
     public void Reset() { if (!On) return; Z = 1; X = Y = 0; _apply(); }
 }

@@ -24,7 +24,7 @@ public partial class MainWindow
         if (_final) { Say("That render was moved or deleted.", true); CloseFinal(); return; }
         _path = null; _rec = null; _info = null; Bar.In = Bar.Out = null; _v?.Unload(); ShowWelcome(true); BuildTracks(); UpdateClip(); _files.ShowRenders(false); if (Library.Under(_files.Folder, S.RenderRoot) && !Library.Under(_files.Folder)) _files.Go(S.LibraryRoot);
     }
-    void CloseFinal() { if (_final) { _final = false; Put(_spotView); } _spotFinal = null; ShowTabs(); }
+    void CloseFinal() { if (_final) { _final = false; Put(_spotView); } _spotFinal = null; ShowTabs(); if (NoView && !Editing && !_queueOn) ToEdit(); }
     void CloseFinal_Click(object s, RoutedEventArgs e) { e.Handled = true; CloseFinal(); }
     void ShowTabs()
     {
@@ -33,7 +33,7 @@ public partial class MainWindow
     }
     void PickTab()
     {
-        if (TabQueue.IsChecked == true) { ShowQueue(true); return; } if (TabHelp.IsChecked == true) { ShowQueue(true, true); return; } ShowQueue(false);
+        if (Reroute()) return; StopRecording(); if (TabQueue.IsChecked == true) { ShowQueue(true); return; } if (TabHelp.IsChecked == true) { ShowQueue(true, true); return; } ShowQueue(false);
         if (TabEdit.IsChecked != true) { SwitchTab(false); Swap(TabFinal.IsChecked == true); return; }
         if (!_final) { SwitchTab(true); return; }
         // A finished render is not something to put on the timeline, so the edit is left as it is.

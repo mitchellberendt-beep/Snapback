@@ -167,8 +167,10 @@ public partial class MainWindow
     }
     /// <summary>Back to whatever the queue was opened over.</summary>
     void LeaveQueue() { if (!_queueOn) return; ShowQueue(false); _quiet = true; (Editing ? TabEdit : _final ? TabFinal : TabView).IsChecked = true; _quiet = false; MoveTab(true); }
+    /// <summary>Make room for the player. With View off, only a finished render needs it.</summary>
+    void LeaveEdit() { if (!Editing) return; if (NoView) SwitchTab(false); else TabView.IsChecked = true; }
     void RenderQueue_Click(object _, RoutedEventArgs e) => TabQueue.IsChecked = true;
-    public void PlayRender(string p) { if (!Paths.IsVideo(p) && !Paths.IsAudio(p)) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(p) { UseShellExecute = true }); } catch (Exception e) { Say(e.Message, true); } return; } LeaveQueue(); if (Editing) TabView.IsChecked = true; Open(p); if (ShowActivated) Activate(); }
+    public void PlayRender(string p) { if (!Paths.IsVideo(p) && !Paths.IsAudio(p)) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(p) { UseShellExecute = true }); } catch (Exception e) { Say(e.Message, true); } return; } LeaveQueue(); LeaveEdit(); Open(p); if (ShowActivated) Activate(); }
     /// <summary>Ask how to render, then add what was chosen to the queue.</summary>
     void AskRender(Project p, (double, double)? range, string format) { foreach (var o in RenderWindow.Ask(this, p, p.Name, range, format)) StartExport(p, o); }
 }

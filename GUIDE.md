@@ -3,6 +3,7 @@
 ## Getting started
 - **Help**, at the top, has the tour, these instructions and updates.
 - Your clips folder is in **Settings**, the gear at the top right.
+- **View** is for watching and sorting clips, **Edit** is for cutting them. If you only want one of them, see **Show only View or only Edit** below.
 
 ## Make it your video player (once)
 1. Open Snapback and click the gear, top right.
@@ -12,7 +13,7 @@
 ## Watching
 - Click a folder or clip in the list to open it. On the Edit tab, double-click a clip or drag it to add it to the timeline. Double-click a clip's name to rename it. Click the video to pause, double-click it for full screen.
 - The buttons under the video are the audio tracks. Every clip starts on Full Mix. Right-click one to rename it.
-- Only the audio tracks a clip really has are listed.
+- Only the audio tracks a clip really has are listed. To switch your voice, the game and chat separately, the clip has to be recorded that way: see **Separate voice, game and chat in OBS** below.
 - In a small window the list hides. A little gray bar shows at the left edge; move the mouse there and the list slides in.
 - Star, rename, move, screenshot, Copy for Discord and delete are at the bottom right. A narrow window hides the ones you use least; right-click the video for all of them. Delete goes to the Recycle Bin and always asks.
 - A blue **Move to (game)** button appears when a clip isn't in its game's folder yet. It still knows the game after you rename the clip.
@@ -61,6 +62,17 @@
 - **Shift + left or right arrow** jumps between markers. **1 to 9** goes straight to that one. In Edit, **Shift + 1 to 8** turns the audio tracks on or off.
 - Drag a marker to move it, right-click it to name or remove it. Mute is **Shift + M** in Edit.
 
+**Recording your voice**
+- Click the microphone beside **Import**, or press **R**. The button turns red, the video plays, and what you say is drawn on the timeline as you say it, starting at the red line.
+- Click it again, or press **R**, **Space** or **Esc**, to stop. Your voice is then a normal piece of audio: move it, trim it, fade it or change its volume. It is saved with the project and included in your renders.
+- If the video ends while you are talking, the recording goes on until you stop it. What is past the end of the video isn't rendered.
+- It uses the microphone that Windows uses. To pick another, right-click the button, or open **Settings**.
+- Wear headphones, or your microphone also picks up the video. With speakers, tick **Mute the video while I record** in **Settings**.
+- Recordings are kept in **Voice recordings**, inside your projects folder. Projects use them from there, so keep them. Removing one from the timeline doesn't delete the file.
+- **No microphone was found**: plug one in, or turn it on under Sound in Windows Settings.
+- **Windows is blocking the microphone**: in Windows Settings, open **Privacy & security**, then **Microphone**, and turn on **Let desktop apps access your microphone**.
+- If the microphone is unplugged while you record, everything up to then is kept.
+
 **Projects**
 - **Save** or **Ctrl+S** keeps an edit as its own file. **Ctrl+Shift+S** saves another version under a new name.
 - Open projects sit side by side at the top. Click a name to switch. The x, or a middle-click, closes one. Each keeps its own undo history.
@@ -70,6 +82,35 @@
 - **Projects**, on the right above the timeline, has New, Open, Open recent project and Save as.
 - Edits you never saved as a file are still kept under **Open recent project**.
 - A project remembers where your clips are. It doesn't contain them, so keep the clips.
+
+## Separate voice, game and chat in OBS
+Snapback can only switch or change your voice, the game and chat separately if the clip was **recorded with each on its own audio track**. A clip with one track has everything mixed together, and that can't be undone afterwards. You set it up once, in OBS.
+
+**1. Give each sound its own source**
+- Your microphone is usually there already, as **Mic/Aux**.
+- For the game and for chat, click **+** under **Sources**, choose **Application Audio Capture**, and pick the game. Do it again for Discord or whatever you talk in. This needs Windows 11, or Windows 10 version 2004 or later.
+- Then set **Desktop Audio** to **Disabled** under **Settings**, **Audio**, or you will hear everything twice.
+
+**2. Choose the tracks for each source**
+1. In OBS, open **Edit**, then **Advanced Audio Properties**.
+2. Under **Tracks**, tick **1** for every source. Track 1 is the full mix, which is what other video players play.
+3. Also tick one more track for each source, a different one each time: for example **2** for your microphone, **3** for the game and **4** for chat. Leave the other boxes in 2 to 6 empty.
+
+**3. Record those tracks**
+1. Open **Settings**, then **Output**, and set **Output Mode** to **Advanced**.
+2. On the **Recording** tab, tick the same numbers beside **Audio Track**: 1, 2, 3 and 4.
+3. For **Recording Format**, choose **Hybrid MP4** or **Matroska Video (.mkv)**. Both keep several tracks. **Flash Video (.flv)** doesn't.
+4. If you save clips with the **Replay Buffer**, it uses these same tracks.
+
+**4. Check it**
+- Record a few seconds, open the clip in Snapback and look under the video. There should be a button for each track. Right-click one to name it.
+
+## Show only View or only Edit
+- If you only watch clips, or only edit them, you can switch the other tab off. Right-click **View** or **Edit** at the top, or use **Tabs** in the **File** menu or **Tabs to show** in **Settings**.
+- To bring it back, click **+ View** or **+ Edit**, right where the tab was.
+- One of the two is always on. Nothing is deleted: your clips, tags and projects stay as they are.
+- With View off, a clip you open goes straight to the timeline. Finished renders still open in **Final preview**.
+- With Edit off, opening a Snapback project turns Edit back on.
 
 ## Tags and filters
 - Under the video, click a game to tag the clip, or **G** for the full list. Click the tag again to take it off.

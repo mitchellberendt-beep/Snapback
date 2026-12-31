@@ -86,13 +86,13 @@ public partial class MainWindow
     {
         if (_tour is not null) return; if (WindowState != WindowState.Maximized && (ActualWidth < 1120 || ActualHeight < 720) && ShowActivated) { Width = Math.Max(ActualWidth, 1180); Height = Math.Max(ActualHeight, 760); }
         if (_full) FullScreen(false); if (_mini) Mini(false); _files.EndPeek(); var l = new List<Step>(); bool all = part == "all"; if (all) l.AddRange(StepsStart()); if (all || part == "watch") l.AddRange(StepsWatch()); if (all || part == "edit") l.AddRange(StepsEdit()); if (all || part == "render") l.AddRange(StepsRender());
-        l.Add(new("All set", all ? "That's the tour" : "That's it", "The Help tab has every instruction, and you can replay the tour or just one part of it there any time.", () => Where(TabHelp)));
-        _tour = new Tour(this, l); _tour.Ended += _ => { S.TourDue = false; S.Save(); _tour = null; bool was = _practice is not null; EndPractice(); if (all && was && !_leaving && _p.Clips.Count == 0) TabView.IsChecked = true; if (ShowActivated) { Activate(); Refocus(); } }; _tour.Show();
+        l.Add(new("All set", all ? "That's the tour" : "That's it", "The Help tab has every instruction, and you can replay the tour or just one part of it there any time. If you only want to watch or only want to edit, Settings can switch the View or Edit tab off.", () => Where(TabHelp)));
+        _tour = new Tour(this, l); _tour.Ended += _ => { S.TourDue = false; S.Save(); _tour = null; bool was = _practice is not null; EndPractice(); if (all && was && !_leaving && _p.Clips.Count == 0) TabView.IsChecked = true; ApplyModes(); if (ShowActivated) { Activate(); Refocus(); } }; ApplyModes(); _tour.Show();
     }
     /// <summary>Practice happens on a clip that comes with Snapback, in a project of its own, so nothing real can be changed.</summary>
     void PracticeView()
     {
-        LeaveQueue(); if (_final) Swap(false); if (Editing) { _quiet = true; TabView.IsChecked = true; _quiet = false; SwitchTab(false); } if (_path is not null && _info is { HasVideo: true } || !File.Exists(Sample)) return; if (_practiceView) return; _practiceView = true; Show(Sample, new Spot(Sample, 0, null, null, [true, false, false, false, false]));
+        StopRecording(); LeaveQueue(); if (_final) Swap(false); if (Editing) { _quiet = true; TabView.IsChecked = true; _quiet = false; SwitchTab(false); } if (_path is not null && _info is { HasVideo: true } || !File.Exists(Sample)) return; if (_practiceView) return; _practiceView = true; Show(Sample, new Spot(Sample, 0, null, null, [true, false, false, false, false]));
     }
     async void PracticeEdit()
     {
@@ -127,7 +127,7 @@ public partial class MainWindow
             new("Watching", "Your clips are on the left", "One click opens a clip. Rest the mouse on one for a small preview. Folders with your newest clips come first.", () => Where(FileSlot), null, null, PracticeView),
             new("Watching", "Play and pause", "Space works too, and so does clicking the picture. The comma and period keys step one frame at a time.", () => Where(PlayRow), "Try it: press play", () => _v is { } v && v.Paused != paused, () => { PracticeView(); paused = _v?.Paused ?? true; }),
             new("Watching", "Find the moment", "Drag along the bar to move through the clip.", () => Where(Bar), "Try it: drag along the bar", () => _barMoved && _v is { } v && Math.Abs(v.Time - at) > 1, () => { PracticeView(); _barMoved = false; at = _v?.Time ?? 0; }),
-            new("Watching", "Choose what you hear", "Each button is one sound track of the clip, such as the game or your mic. Only the ones that are on end up in what you export.", () => Where(TrackRow), null, null, PracticeView),
+            new("Watching", "Choose what you hear", "Each button is one sound track of the clip, such as the game or your mic. Only the ones that are on end up in what you export.", () => Where(TrackRow), null, null, PracticeView, p => p.Children.Add(new Border { Background = Ui.B("#1FF0BC4B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(11, 8, 11, 8), Margin = new Thickness(0, 12, 0, 0), Child = new TextBlock { Text = "Your voice, the game and chat can only be separated if the clip was recorded with each on its own audio track in OBS. Clips with one track can't be split up afterwards. The Help tab shows how to set it up.", FontSize = 12.5, LineHeight = 18, TextWrapping = TextWrapping.Wrap, Foreground = Ui.B("#F7CE6E") } })),
             new("Watching", "Tag, star and share", "Tag the game with a click. On the right you can star, rename, take a screenshot or copy the clip for Discord.", () => { var r = Where(TagDock); r.Union(Where(ClipBtns)); return r; }, null, null, PracticeView)
         ];
     }
@@ -142,6 +142,7 @@ public partial class MainWindow
             new("Editing", "Do something with it", "Cut it out, keep only it, make it slow motion, zoom in or fade it. It's all here, and on a right-click.", () => Where(PropPane), null, null, () => { PracticeEdit(); if (Line.Range is null && _practice is not null) Light((3, 6)); }),
             new("Editing", "Split and trim", "S cuts at the orange line. Drag the edge of a clip's picture to trim it. Delete removes a piece and closes the gap. Ctrl+Z undoes anything.", () => Where(LineBox), "Try it: press S", () => _p.Clips.Count != n, () => { PracticeEdit(); Light(null); n = _p.Clips.Count; if (Eng is { } g && _p.Length > 4) { double t = _p.Length / 2; g.Seek(t); Line.SetPosition(t, true); } if (ShowActivated) { Activate(); Refocus(); } }),
             new("Editing", "Import music and sounds", "Import opens a normal Windows file window, so you can get to any folder or drive. Music and sounds land at the orange line, and videos go after your last clip. Rest the mouse on it for sounds you used before.", () => Where(_tb["Import"]), null, null, PracticeEdit),
+            new("Editing", "Record your voice", "Click the microphone, or press R, and talk while the video plays. It starts at the orange line and turns red while it records. Click it again to stop, and your voice is on the timeline like any other sound. Right-click it to choose the microphone.", () => Where(_tb["Mic"]), null, null, PracticeEdit),
             new("Editing", "Crop, transitions and effects", "Click one and everything shows live as you change it.", () => Where(EditTools), null, null, PracticeEdit)
         ];
     }

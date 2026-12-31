@@ -36,7 +36,7 @@ public sealed class Timeline : FrameworkElement
     sealed class Head(Timeline t) : FrameworkElement
     {
         static readonly Brush Red = Ui.B("#F05B4F"), Lit = Ui.B("#FF8557");
-        protected override void OnRender(DrawingContext d) { if (t.Band(t._over) is { Height: > 0 } o) d.DrawRectangle(t._overB, null, o); double x = Math.Round(t.X(t.Position)) + 0.5; if (x < -8 || x > t.ActualWidth + 8) return; var red = t._hot ? Lit : Red; double w = t._hot ? 2.5 : 1.5; d.DrawRectangle(red, null, new Rect(x - w / 2, 0, w, t.ActualHeight)); d.DrawGeometry(red, null, Geometry.Parse($"M{Mpv.N(x - 6)},0 L{Mpv.N(x + 6)},0 L{Mpv.N(x + 6)},8 L{Mpv.N(x)},15 L{Mpv.N(x - 6)},8 Z")); }
+        protected override void OnRender(DrawingContext d) { if (t.Band(t._over) is { Height: > 0 } o) d.DrawRectangle(t._overB, null, o); t.DrawTake(d); double x = Math.Round(t.X(t.Position)) + 0.5; if (x < -8 || x > t.ActualWidth + 8) return; var red = t._hot ? Lit : Red; double w = t._hot ? 2.5 : 1.5; d.DrawRectangle(red, null, new Rect(x - w / 2, 0, w, t.ActualHeight)); d.DrawGeometry(red, null, Geometry.Parse($"M{Mpv.N(x - 6)},0 L{Mpv.N(x + 6)},0 L{Mpv.N(x + 6)},8 L{Mpv.N(x)},15 L{Mpv.N(x - 6)},8 Z")); }
     }
     // The track under the mouse lights up a little: 0 is the picture, then each sound track, then the added audio.
     int _over = -1; readonly SolidColorBrush _overB = new(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF)); internal int OverTrack => _over;
@@ -49,7 +49,20 @@ public sealed class Timeline : FrameworkElement
 
     public double WantedHeight => Top + VideoH + LaneY(Lanes) + MusicRows * MusicH + 2;
     public double X(double t) => t * Pps - Scroll; public double T(double x) => Math.Max(0, (x + Scroll) / Pps);
-    double Total => Math.Max(P.Length, P.Audio.Count > 0 ? P.Audio.Max(a => a.End) : 0);
+    double Total => Math.Max(Math.Max(P.Length, P.Audio.Count > 0 ? P.Audio.Max(a => a.End) : 0), Take is null ? 0 : TakeEnd);
+
+    // ---- a voice being recorded: it grows from the playhead, on a row nothing else is using
+    public Recorder? Take; public double TakeAt, TakeLag; int _takeRow; double TakeEnd => TakeAt + Math.Max(0, Take!.Now - TakeLag); Rect TakeBox => new(X(TakeAt), MusicY + _takeRow * MusicH, Math.Max(3, (TakeEnd - TakeAt) * Pps), MusicH);
+    static readonly Brush TakeB = Ui.B("#6B2530"), TakeWave = Ui.B("#FF9A92"), TakeDot = Ui.B("#FF4B55");
+    public void ShowTake() { if (Take is not null) BringIntoView(new Rect(0, MusicY + _takeRow * MusicH, 10, MusicH)); }
+    public void Pulse(bool playing) { if (Take is null) return; if (!playing && ActualWidth > 0 && X(TakeEnd) > ActualWidth - 30) { Scroll = TakeEnd * Pps; Sync(); InvalidateVisual(); } _head.InvalidateVisual(); }
+    void DrawTake(DrawingContext d)
+    {
+        if (Take is not { } m) return; var r = TakeBox; if (r.Right < 0 || r.Left > ActualWidth) return; var box = new Rect(r.Left + 0.5, r.Top + 1, Math.Max(2, r.Width - 1), r.Height - 2); d.DrawRoundedRectangle(TakeB, null, box, 3, 3);
+        DrawWave(d, m.Wave, 0, new Rect(box.X, box.Y + 14, box.Width, box.Height - 14), Math.Max(r.Left, -4), Math.Min(r.Right, ActualWidth + 4), x => TakeLag + (x - r.Left) / Pps, TakeWave, 1, _ => 1);
+        double tx = Math.Max(r.Left, 0) + 6; d.DrawEllipse(TakeDot, null, new Point(tx + 4, r.Top + 8.5), 4, 4); d.DrawText(Tx(m.State == Recorder.At.Opening ? "Starting the microphone" : "Recording  " + Ui.Time(TakeEnd - TakeAt), 10.5, White, Bold), new Point(tx + 13, r.Top + 1));
+    }
+    internal string TakeState => Take is null ? "none" : $"row={_takeRow}/{MusicRows} box={TakeBox.X:0}+{TakeBox.Width:0} peak={Take.Wave.Max(0, 0, Take.Length):0.000} lag={TakeLag:0.000}";
 
     public void SetPosition(double t, bool follow)
     {
@@ -68,6 +81,7 @@ public sealed class Timeline : FrameworkElement
     {
         _row.Clear(); var ends = new List<double>();
         foreach (var a in P.Audio.OrderBy(a => a.Start)) { int r = ends.FindIndex(e => e <= a.Start + 0.001); if (r < 0) { ends.Add(0); r = ends.Count - 1; } ends[r] = a.End; _row[a] = r; }
+        if (Take is not null) { _takeRow = ends.FindIndex(e => e <= TakeAt + 0.001); if (_takeRow < 0) { _takeRow = ends.Count; ends.Add(0); } }
         MusicRows = Math.Max(1, ends.Count);
     }
     double MusicY => Top + VideoH + LaneY(Lanes);
@@ -92,7 +106,7 @@ public sealed class Timeline : FrameworkElement
         for (double t = Math.Floor(T(0) / st) * st; X(t) < W; t += st) { double x = Math.Round(X(t)) + 0.5; d.DrawLine(Grid, new Point(x, 14), new Point(x, H)); d.DrawText(Tx(Ui.Time(t + 1e-6, st < 1), 10.5, Dim), new Point(x + 4, 6)); }
 
         if (P.Clips.Count == 0) d.DrawText(Tx("Drag clips here from the file list, or from File Explorer", 13, Dim, Hint), new Point(18, Top + 20));
-        if (P.Audio.Count == 0) d.DrawText(Tx("Drop music or sound effects here, or click Import", 12, Dim, Hint), new Point(18, MusicY + 12));
+        if (P.Audio.Count == 0 && Take is null) d.DrawText(Tx("Drop music or sound effects here, click Import, or record your voice", 12, Dim, Hint), new Point(18, MusicY + 12));
 
         for (int i = 0; i < P.Clips.Count; i++) { var r = RC(i); if (r.Right < 0 || r.Left > W) continue; if (_m == M.Move && _insert >= 0 && P.Clips[i] == _c) d.PushOpacity(0.45); else d.PushOpacity(1); DrawClip(d, P.Clips[i], r, W); d.Pop(); }
         for (int i = 1; i < P.Clips.Count; i++) if (P.Clips[i].Over > 0 && _insert < 0) DrawTrans(d, i, W);

@@ -38,21 +38,21 @@ public partial class MainWindow : Window
         _sayTimer.Tick += (_, _) => { _sayTimer.Stop(); Status.Text = ""; }; _idle.Tick += (_, _) => { _idle.Stop(); if (_full) { Video.HideCursor = true; if (_fsBar is { IsMouseOver: false }) _fsBar.Hide(); } };
         CompositionTarget.Rendering += Frame; PreviewKeyDown += OnKey; Closing += OnClose; DragOver += (_, e) => { if (Timeline.Files(e.Data).Length == 0) e.Effects = DragDropEffects.None; e.Handled = true; };
         Drop += (_, e) => { var f = Timeline.Files(e.Data); LeaveQueue(); if (Editing) AddToTimeline(f); else if (f.FirstOrDefault(x => Paths.IsVideo(x) || Paths.IsAudio(x)) is { } x) Open(x); };
-        Loaded += (_, _) => MoveTab(false); SizeChanged += (_, _) => { if (Editing) BuildTabs(); }; InitEdit(); ContentRendered += (_, _) => { Library.I.StartWatching(); WatchUpdates(); Soon("tour", MaybeTour, 500); };
+        Loaded += (_, _) => { MoveTab(false); InitModes(); }; SizeChanged += (_, _) => { if (Editing) BuildTabs(); }; InitEdit(); ContentRendered += (_, _) => { Library.I.StartWatching(); WatchUpdates(); Soon("tour", MaybeTour, 500); };
     }
 
     // ------------------------------------------------------------ opening and playing
     public void FromOutside(string line)
     {
         if (line.StartsWith('@') && Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1") { Test(line[1..]); return; }
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); if (File.Exists(line)) { if (Editing && !line.EndsWith(Ext, StringComparison.OrdinalIgnoreCase)) TabView.IsChecked = true; Open(line); }
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); if (File.Exists(line)) { if (!line.EndsWith(Ext, StringComparison.OrdinalIgnoreCase) && (!NoView || IsRender(line))) { LeaveQueue(); LeaveEdit(); } Open(line); }
     }
     bool _barMoved; long _calm; /// <summary>A second click right after the small preview opened a clip lands on the big picture. It must not pause it or go full screen.</summary>
     [System.Runtime.InteropServices.DllImport("user32")] static extern uint GetDoubleClickTime();
     public void Open(string path)
     {
         if (_v is null) { _pending = path; return; }
-        if (path.EndsWith(Ext, StringComparison.OrdinalIgnoreCase)) { LeaveQueue(); OpenProject(path); return; } LeaveQueue(); Turn(IsRender(path)); Show(path, null);
+        if (path.EndsWith(Ext, StringComparison.OrdinalIgnoreCase)) { LeaveQueue(); if (NoEdit) SetModes(""); OpenProject(path); return; } LeaveQueue(); if (NoView && !IsRender(path)) { OpenInEdit(path); return; } Turn(IsRender(path)); Show(path, null);
     }
     /// <summary>Load a file into the player: from the start and playing, or paused where it was left.</summary>
     void Show(string path, Spot? back)
@@ -136,7 +136,7 @@ public partial class MainWindow : Window
             TrackRow.Children.Add(row);
         }
         // Only the tracks this clip really has, and how many of them are playing.
-        if (_info is not null) { int on = Enumerable.Range(0, n).Count(i => _on[i]); var c = Ui.Text(have == 0 ? "No sound in this clip" : $"{on} of {have} track{(have == 1 ? "" : "s")} on", true, 11.5); c.VerticalAlignment = VerticalAlignment.Center; TrackRow.Children.Add(c); } Soon("tags", BuildTags, 60);
+        if (_info is not null) { int on = Enumerable.Range(0, n).Count(i => _on[i]); var c = Ui.Text(have == 0 ? "No sound in this clip" : $"{on} of {have} track{(have == 1 ? "" : "s")} on", true, 11.5); if (have == 1) c.ToolTip = "This clip was recorded with one audio track, so voice, game and chat can't be switched separately.\nHelp shows how to set up separate tracks in OBS."; c.VerticalAlignment = VerticalAlignment.Center; TrackRow.Children.Add(c); } Soon("tags", BuildTags, 60);
         if (_docks.Length > 4) _docks[4].Refresh();
     }
     void ToggleTrack(int i) { if (_info is null || i >= _info.AudioTracks) return; Project.Toggle(_on, i); ApplySound(); BuildTracks(); }
@@ -150,7 +150,7 @@ public partial class MainWindow : Window
     List<object> ClipMenu(string p, bool player)
     {
         var r = Library.I.Get(p); var l = new List<object>(); bool audio = Paths.IsAudio(p), made = IsRender(p);
-        if (!player) { l.Add(Ui.Item("\uE768", "Play", "Click", () => { if (Editing) TabView.IsChecked = true; Open(p); })); l.Add(Ui.Item("\uE710", "Add to timeline", null, () => { TabEdit.IsChecked = true; AddToTimeline([p]); })); } else l.Add(Ui.Item("\uE70F", _final ? "Go to Edit" : "Edit this clip", "Ctrl+Tab", () => TabEdit.IsChecked = true));
+        if (!player) { if (!NoView || made) l.Add(Ui.Item("\uE768", "Play", "Click", () => { LeaveEdit(); Open(p); })); if (!NoEdit) l.Add(Ui.Item("\uE710", "Add to timeline", null, () => { TabEdit.IsChecked = true; AddToTimeline([p]); })); } else if (!NoEdit) l.Add(Ui.Item("\uE70F", _final ? "Go to Edit" : "Edit this clip", "Ctrl+Tab", () => TabEdit.IsChecked = true));
         if (!audio && made) l.Add(Ui.Item("\uE8AC", "Rename…", "F2", () => Rename(p))); else if (!audio) { l.Add(Ui.Item(r.Favorite ? "\uE735" : "\uE734", r.Favorite ? "Remove from favorites" : "Add to favorites", "B", () => Favorite(p))); l.Add(Ui.Item("\uE8AC", "Rename…", "F2", () => Rename(p))); l.Add(Ui.Sub("\uE8EC", "Tag game", TagItems(p))); l.Add(Ui.Sub("\uE8DE", "Move to", MoveItems(p))); }
         l.Add(new Separator());
         if (player) { l.AddRange(SectionMenu(null)); l.Add(new Separator()); l.Add(Ui.Item("\uE722", "Screenshot", "P", Shot)); }
@@ -248,7 +248,7 @@ public partial class MainWindow : Window
     public static void CopyFile(string p) { try { var c = new System.Collections.Specialized.StringCollection { p }; Clipboard.SetFileDropList(c); } catch (Exception e) { Log.Write("clipboard: " + e.Message); } }
     public static void Reveal(string p) => Process.Start("explorer.exe", $"/select,\"{p}\""); public static void OpenFolder(string p) => Process.Start("explorer.exe", $"\"{p}\"");
     public void Say(string m, bool bad = false) { if (m.Length == 0) return; Status.Text = m; Status.ToolTip = m; Status.Foreground = bad ? Ui.B("#F0897E") : Ui.R("Accent"); _sayTimer.Stop(); _sayTimer.Interval = TimeSpan.FromSeconds(bad ? 12 : 5); _sayTimer.Start(); }
-    public void SettingsChanged(bool moved) { Eng?.RefreshLook(); SetSpeed(_speed); BuildTracks(); BuildHeads(); if (moved) { Library.I.StartWatching(); _files.Go(S.LibraryRoot); } }
+    public void SettingsChanged(bool moved) { ApplyModes(); Eng?.RefreshLook(); SetSpeed(_speed); BuildTracks(); BuildHeads(); if (moved) { Library.I.StartWatching(); _files.Go(S.LibraryRoot); } }
 
     // ------------------------------------------------------------ window modes
     void ShowFiles(bool on) => Side();
@@ -324,7 +324,7 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------ keyboard
     void OnKey(object _, KeyEventArgs e)
     {
-        if (Keyboard.FocusedElement is TextBox) return; var k = e.Key == Key.System ? e.SystemKey : e.Key; if (_tour is { } tr && k == Key.Escape) { e.Handled = true; tr.End(false); return; } bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt); if (alt) return; e.Handled = true; if (ctrl && k is Key.D0 or Key.NumPad0 && ctrl) { (Editing ? _ze : _zv).Reset(); return; }
+        if (Keyboard.FocusedElement is TextBox) return; var k = e.Key == Key.System ? e.SystemKey : e.Key; if (_tour is { } tr && k == Key.Escape) { e.Handled = true; tr.End(false); return; } bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt); if (alt) return; e.Handled = true; if (k == Key.R && e.IsRepeat) return; if (ctrl && k is Key.D0 or Key.NumPad0 && ctrl) { (Editing ? _ze : _zv).Reset(); return; }
         if (_queueOn) { if (k == Key.Escape) LeaveQueue(); else if (ctrl && k == Key.Tab) TabView.IsChecked = true; else if (ctrl && k == Key.E) Export_Click(this, e); else e.Handled = false; return; } // nothing here may touch the clip underneath
         if (ctrl)
         {
@@ -365,7 +365,7 @@ public partial class MainWindow : Window
 
     void OnClose(object? s, System.ComponentModel.CancelEventArgs e)
     {
-        _tour?.End(false);
+        StopRecording(); _tour?.End(false);
         if (Exporter.Jobs.Any(j => !j.Done && !j.Failed) && !Ui.Confirm(this, "Export still running", "Closing now will cancel the export that's in progress.", "Close anyway") || !MayLeaveAll()) { e.Cancel = true; return; }
         if (_full) FullScreen(false); if (_mini) Mini(false); S.Maximized = WindowState == WindowState.Maximized; var r = RestoreBounds; if (!r.IsEmpty) S.Bounds = [r.X, r.Y, r.Width, r.Height]; S.Save(); SaveProject(); Library.I.Flush(); CompositionTarget.Rendering -= Frame; _v?.Dispose(); Eng?.Dispose(); FF.KillAll();
     }

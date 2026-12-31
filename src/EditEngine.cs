@@ -47,6 +47,8 @@ public sealed class EditEngine : IDisposable
         }
     }
 
+    /// <summary>For testing: play the edit through one particular output.</summary>
+    internal string TestOutput(string name) { var l = Act.M.Get("audio-device-list") ?? ""; var m = System.Text.RegularExpressions.Regex.Match(l, "\"name\":\"([^\"]+)\",\"description\":\"[^\"]*" + System.Text.RegularExpressions.Regex.Escape(name)); if (!m.Success) return "no output " + l; foreach (var d in _d) d.M.Set("audio-device", m.Groups[1].Value); return m.Groups[1].Value; }
     public void SetProject(Project p) { P = p; _crop = null; Rebuild(); }
 
     /// <summary>Call after any change to the timeline.</summary>

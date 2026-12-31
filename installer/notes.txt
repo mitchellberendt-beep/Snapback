@@ -1,3 +1,3 @@
-Drag the window by any part of the top bar, even the tabs and buttons
-Import music, sounds and videos from the Edit tab
-The window can be moved during the tour
+Record your voice in the Edit tab: click the microphone or press R
+Show only the View tab or only the Edit tab
+Help now shows how to record voice, game and chat on separate tracks in OBS

@@ -41,6 +41,10 @@ public sealed class Settings
     public bool TourDue { get; set; } public bool CheckUpdates { get; set; } = true;
     [System.Text.Json.Serialization.JsonIgnore] public static bool FirstRun { get; private set; }
     public double Volume { get; set; } = 1;
+    /// <summary>The microphone for voice recording. Empty means the one Windows uses. The name is kept to say which one is missing.</summary>
+    public string MicId { get; set; } = ""; public string MicName { get; set; } = ""; public bool MicMutes { get; set; }
+    /// <summary>The tab that is switched off: "view", "edit" or nothing. There is only room for one, so there is always a tab left.</summary>
+    public string HideTab { get; set; } = "";
     public bool Loop { get; set; }
     public bool ExplorerVisible { get; set; } = true;
     /// <summary>How much of the window the list on the left takes.</summary>
