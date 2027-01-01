@@ -23,9 +23,10 @@
 
 ## Editing
 - Click **Edit** and the clip you were watching is already on the timeline.
+- You don't need a video to edit. Import music or sounds, or record your voice, on an empty timeline. Everything works the same, and the picture is black where there is no video.
 - **S** splits. Drag the edge of a clip's picture to trim; the trimmed part stays as blank space, so nothing else moves. **Delete** removes a piece and closes the gap. **Ctrl+Z** undoes.
 - To close blank space, click it and press **Delete**, or right-click for **Close all gaps**. You can also drag a clip along into it.
-- Blank space between clips exports as black and silent. Blank space at the very start is skipped, unless added audio plays there.
+- Blank space between clips exports as black and silent. So does any part where only added audio plays, such as a song that runs on after the last clip. Blank space at the very start is skipped, unless added audio plays there.
 - Drag the small dots at a clip's top corners to fade its sound in or out.
 - Hold **Ctrl** and drag either edge of a clip to change its speed, like in Vegas. Drag out to slow it down, in to speed it up. The other edge stays put.
 - Slowed sound gets lower and sped-up sound gets higher, in View and Edit. Frames are never blended (Disable resample). Both can be changed in **Settings**.
@@ -54,7 +55,7 @@
 - Drag the yellow ends to adjust it. **Esc** or a click outside clears it. **Ctrl+A** highlights everything. **I** and **O** set the start and end at the red line.
 - The panel on the right, or a right-click on the highlight, has everything you can do with it: play or loop it, make it its own clip (**S**), remove it (**Delete**), leave blank space (**Shift+Delete**), keep only it, duplicate it, add a slow motion replay, volume, mute, fades, speed, zoom, crop and effects.
 - **Ctrl+C**, **Ctrl+X** and **Ctrl+V** copy, cut and paste at the red line, between open projects too.
-- **Quick render** starts right away with your saved settings. The render buttons below it open the render window, set to the highlighted part.
+- **Quick render** starts right away with your saved settings. The **Render** section below it opens the render window, set to the highlighted part.
 - Removing or adding time doesn't move added music.
 
 **Markers**
@@ -63,9 +64,9 @@
 - Drag a marker to move it, right-click it to name or remove it. Mute is **Shift + M** in Edit.
 
 **Recording your voice**
-- Click the microphone beside **Import**, or press **R**. The button turns red, the video plays, and what you say is drawn on the timeline as you say it, starting at the red line.
+- Click the microphone beside **Import**, or press **R**. The button turns red, the timeline plays, and what you say is drawn on it as you say it, starting at the red line. It works on an empty timeline too.
 - Click it again, or press **R**, **Space** or **Esc**, to stop. Your voice is then a normal piece of audio: move it, trim it, fade it or change its volume. It is saved with the project and included in your renders.
-- If the video ends while you are talking, the recording goes on until you stop it. What is past the end of the video isn't rendered.
+- If the video ends while you are talking, the recording goes on until you stop it. The picture is black there when you render.
 - It uses the microphone that Windows uses. To pick another, right-click the button, or open **Settings**.
 - Wear headphones, or your microphone also picks up the video. With speakers, tick **Mute the video while I record** in **Settings**.
 - Recordings are kept in **Voice recordings**, inside your projects folder. Projects use them from there, so keep them. Removing one from the timeline doesn't delete the file.
@@ -154,11 +155,17 @@ Everything here shows live while you drag, and the render looks the same as the 
 - Lossless export needs an edit without crops, transitions or effects.
 
 ## Exporting
-- **YouTube**, **TikTok**, **Render both** and **Audio only (MP3)**, bottom right in Edit, open the render window with the usual settings filled in. Press Render or Enter to start.
-- Change size, frame rate, file type, codec, encoder, bitrate, sound and folder there. **Save as my default** keeps your choices for that format, and **Reset** brings the original ones back.
+The **Render** section is at the bottom right in Edit. Each button opens the render window with the usual settings filled in. Press Render or Enter to start.
+- **Render as**, with the YouTube and TikTok logos: one video for that site, or **Both** for one of each.
+- **Render as MP3 or WAV**: only the sound. MP3 is small and plays anywhere. WAV is uncompressed, for other editing programs.
+- **Copy for Discord**: a version small enough to paste into a chat. See **Discord** above.
+- **Custom render…**: choose the shape, size, frame rate, file type, quality or largest file size, and sound yourself. It starts with what you picked last time, and **Back to standard** undoes that. The list at the top also has soundboard, GIF and lossless trim.
+- **Part**, in the render window, switches between the whole timeline and the highlighted part.
+- **Save as my default** keeps your choices for YouTube, TikTok, MP3, WAV or Discord, and **Reset** brings the original ones back.
 - Progress, time left and the folder show in the **Render Queue** tab. Windows also shows a pop-up when everything is done.
 - YouTube files keep the clip's full size and frame rate. TikTok files are 1080x1920 and stay under about 280 MB so the phone app accepts them.
-- Click **Render**, top right, or press Ctrl+E, and pick a format. Only the tracks you have switched on are included.
+- **Render**, top right, or Ctrl+E opens **Custom render**. Only the tracks you have switched on are included.
+- With only sound on the timeline, a video has a black picture. GIF and lossless trim need a real picture, so they are grayed out.
 - Files go to your exports folder, which you can change in **Settings**, and are copied so you can paste them into Discord.
 - Sizes bigger than the clip are not listed. Earlier exports are never overwritten.
 

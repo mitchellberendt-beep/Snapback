@@ -71,7 +71,7 @@ public sealed class Timeline : FrameworkElement
         _head.InvalidateVisual();
     }
     public void Sync() { if (Bar is null) return; double max = Math.Max(0, Total * Pps - ActualWidth + 200); Scroll = Math.Clamp(Scroll, 0, max); Bar.Maximum = max; Bar.ViewportSize = ActualWidth; Bar.LargeChange = ActualWidth * 0.8; Bar.SmallChange = 40; Bar.Value = Scroll; }
-    public void Refresh() { Lanes = Math.Max(1, P.Clips.Count > 0 ? P.Clips.Max(c => c.Tracks) : 1); Lanes = Math.Min(Lanes, 8); if (Range is { } g && g.b > P.Length + 0.01 && P.Length > 0) { Range = g.a < P.Length - 0.05 ? (g.a, P.Length) : null; RangeChanged?.Invoke(); } LayoutMusic(); Sync(); InvalidateMeasure(); InvalidateVisual(); _head.InvalidateVisual(); }
+    public void Refresh() { Lanes = Math.Max(1, P.Clips.Count > 0 ? P.Clips.Max(c => c.Tracks) : 1); Lanes = Math.Min(Lanes, 8); if (Range is { } g && g.b > P.Length + 0.01) { Range = g.a < P.Length - 0.05 ? (g.a, P.Length) : null; RangeChanged?.Invoke(); } LayoutMusic(); Sync(); InvalidateMeasure(); InvalidateVisual(); _head.InvalidateVisual(); }
     public void Fit() { if (Total <= 0 || ActualWidth < 50) return; Pps = Math.Clamp((ActualWidth - 40) / Total, 0.02, 2000); Scroll = 0; Refresh(); }
     protected override void OnRenderSizeChanged(SizeChangedInfo i) { base.OnRenderSizeChanged(i); double was = i.PreviousSize.Width, now = i.NewSize.Width; if (i.WidthChanged && was > 100 && now > 100) { double k = now / was; Pps = Math.Clamp(Pps * k, 0.02, 2400); Scroll *= k; } Sync(); }
 
@@ -105,7 +105,7 @@ public sealed class Timeline : FrameworkElement
         double[] steps = [1 / 60.0, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600]; double st = steps.FirstOrDefault(s => s * Pps >= 74, 7200);
         for (double t = Math.Floor(T(0) / st) * st; X(t) < W; t += st) { double x = Math.Round(X(t)) + 0.5; d.DrawLine(Grid, new Point(x, 14), new Point(x, H)); d.DrawText(Tx(Ui.Time(t + 1e-6, st < 1), 10.5, Dim), new Point(x + 4, 6)); }
 
-        if (P.Clips.Count == 0) d.DrawText(Tx("Drag clips here from the file list, or from File Explorer", 13, Dim, Hint), new Point(18, Top + 20));
+        if (P.Clips.Count == 0) d.DrawText(Tx(P.Audio.Count > 0 ? "No video here, so the picture is black. Drag a clip here to add one" : "Drag clips here from the file list, or from File Explorer", 13, Dim, Hint), new Point(18, Top + 20));
         if (P.Audio.Count == 0 && Take is null) d.DrawText(Tx("Drop music or sound effects here, click Import, or record your voice", 12, Dim, Hint), new Point(18, MusicY + 12));
 
         for (int i = 0; i < P.Clips.Count; i++) { var r = RC(i); if (r.Right < 0 || r.Left > W) continue; if (_m == M.Move && _insert >= 0 && P.Clips[i] == _c) d.PushOpacity(0.45); else d.PushOpacity(1); DrawClip(d, P.Clips[i], r, W); d.Pop(); }

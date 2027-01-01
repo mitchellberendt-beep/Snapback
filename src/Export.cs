@@ -69,24 +69,32 @@ public static class Exporter
         if (FF.Ffmpeg is null) throw new InvalidOperationException("FFmpeg was not found on this PC, so exporting is not possible.");
         var root = Path.GetPathRoot(o.Folder.Length > 0 ? o.Folder : Settings.Current.RenderRoot)!;
         if (!Directory.Exists(root)) throw new InvalidOperationException($"The {root} drive isn't available, so there is nowhere to save the export. Connect it and try again.");
-        var p = o.Range is { } r ? project.Slice(r.a, r.b) : project.ContentStart > 0 ? project.Slice(project.ContentStart, project.Length) : project.Copy(); p.Tidy();
+        var p = o.Range is { } r ? project.Slice(r.a, r.b) : project.ContentStart > 0 ? project.Slice(project.ContentStart, project.Length) : project.Copy(); p.Tidy(); p.FillEnd();
         if (p.Clips.Count == 0 && p.Audio.Count == 0) throw new InvalidOperationException("There is nothing on the timeline to export.");
         foreach (var f in p.Clips.Where(c => !c.Gap).Select(c => c.Path).Concat(p.Audio.Select(a => a.Path)).Distinct()) if (!File.Exists(f)) throw new InvalidOperationException("This file is missing: " + f);
         var job = new ExportJob { P = p, O = o, Output = NextPath(o, p) }; job.Title = Path.GetFileName(job.Output); job.What = Describe(p, o);
         { int at = 0; for (int i = 0; i < Jobs.Count; i++) if (Jobs[i].Running) at = i + 1; Jobs.Insert(at, job); } _ = Pump(); return job;
     }
 
-    public static double SourceFps(Project p) => p.Clips.Count > 0 ? Nice(p.Clips.Max(c => c.Fps)) : 60;
+    /// <summary>Highest frame rate of the clips. 60 when there is only sound.</summary>
+    public static double SourceFps(Project p) => Nice(p.Clips.Where(c => !c.Gap).Select(c => c.Fps).DefaultIfEmpty(60).Max());
+    public static int ShortSide(Project p) => p.Clips.Where(c => !c.Gap).Select(c => Math.Min(c.W, c.H)).DefaultIfEmpty(1080).Max();
+    /// <summary>Picture size for a shape: "" keeps the clip's own, or "wide", "tall" or "square". Framed means the clip has to be fitted into it, the way the TikTok view does.</summary>
+    public static (int w, int h, bool framed) Dims(Project p, string shape, int size)
+    {
+        var (w, h) = Frame(p, size > 0 ? size : 99999); double want = shape switch { "wide" => 16 / 9.0, "tall" => 9 / 16.0, "square" => 1, _ => 0 }; if (want == 0 || Math.Abs((double)w / h / want - 1) < 0.01) return (w, h, false);
+        int s = Math.Min(w, h), l = (int)Math.Round(s * 16 / 9.0 / 2) * 2; return shape switch { "wide" => (l, s, true), "tall" => (s, l, true), _ => (s, s, true) };
+    }
     /// <summary>Picture size and frame rate of a normal video render. Never more than the clip has.</summary>
     static (int w, int h, double fps) Shape(Project p, ExportOptions o)
     {
         double src = SourceFps(p), want = o.Set is { Fps: > 0 } s ? s.Fps : o.Fps ?? src; if (want < src && Math.Abs(src * 1.001 - Math.Round(src * 1.001)) < 0.01 && Math.Abs(src - Math.Round(src)) > 0.01 && want % 6 == 0) want = Math.Round(want / 1.001, 5); // 59.94 halves to 29.97
-        int size = o.Set?.Size ?? 0; var (w, h) = o.Kind == Kind.Vertical ? size == 720 ? (720, 1280) : (1080, 1920) : Frame(p, o.Kind switch { Kind.P1440 => 1440, Kind.P1080 => 1080, Kind.Mobile => 720, _ => size > 0 ? size : 99999 }); return (w, h, Math.Min(want, src));
+        int size = o.Set?.Size ?? 0; var (w, h) = o.Kind == Kind.Vertical ? size == 720 ? (720, 1280) : (1080, 1920) : Frame(p, o.Kind switch { Kind.P1440 => 1440, Kind.P1080 => 1080, Kind.Mobile => 720, _ => size > 0 ? size : 99999 }); if (o.Kind == Kind.Original && o.Set is { Shape.Length: > 0 } z) (w, h, _) = Dims(p, z.Shape, size); return (w, h, Math.Min(want, src));
     }
     public static string Describe(Project p, ExportOptions o, double? length = null)
     {
-        var t = Ui.Time(length ?? (p.Clips.Count > 0 ? p.Length : p.Audio.Max(a => a.End))); if (o.Set is { } st && o.Kind is Kind.Mp3 or Kind.Soundboard) return $"{(o.Kind == Kind.Mp3 ? "" : "Soundboard ")}{o.Set.Format.ToUpperInvariant()}{(o.Set.Format is "mp3" or "m4a" ? $"  ·  {o.Set.AudioK} kbps" : "")}  ·  {t} long"; var name = o.Preset switch { "youtube" => "YouTube", "tiktok" => "TikTok / Shorts", _ => Label(o.Kind) }; if (p.Clips.Count == 0 || o.Kind is Kind.Mp3 or Kind.Soundboard or Kind.Gif or Kind.Discord or Kind.Lossless) return $"{name}  ·  {t} long";
-        if (o.Set is not null && o.Preset is null) name = "Standard video"; var (w, h, fps) = Shape(p, o); var codec = o.Set?.Codec switch { "hevc" => "  ·  HEVC", "av1" => "  ·  AV1", _ => "" }; return $"{name}  ·  {w}×{h}  ·  {fps:0.##} fps{codec}  ·  {t} long";
+        var t = Ui.Time(length ?? p.Length); if (o.Set is { } st && o.Kind is Kind.Mp3 or Kind.Soundboard) return $"{(o.Kind == Kind.Mp3 ? "" : "Soundboard ")}{o.Set.Format.ToUpperInvariant()}{(o.Set.Format is "mp3" or "m4a" ? $"  ·  {o.Set.AudioK} kbps" : "")}  ·  {t} long"; var name = o.Preset switch { "youtube" => "YouTube", "tiktok" => "TikTok / Shorts", _ => Label(o.Kind) }; if (o.Kind is Kind.Mp3 or Kind.Soundboard or Kind.Gif or Kind.Discord or Kind.Lossless) return $"{name}  ·  {t} long";
+        if (o.Set is not null && o.Preset is null) name = "Video"; var (w, h, fps) = Shape(p, o); var codec = o.Set?.Codec switch { "hevc" => "  ·  HEVC", "av1" => "  ·  AV1", _ => "" }; return $"{name}  ·  {w}×{h}  ·  {fps:0.##} fps{codec}  ·  {t} long";
     }
 
     static async Task Pump()
@@ -187,19 +195,20 @@ public static class Exporter
     // ------------------------------------------------------------ sizes
     public static (int w, int h) Frame(Project p, int maxH)
     {
-        var c = p.Clips.OrderByDescending(x => (long)x.W * x.H).First(); int h = Math.Min(maxH, c.H); if (c.H > c.W) { int w0 = Math.Min(maxH, c.W); return (w0 / 2 * 2, (int)Math.Round((double)c.H * w0 / c.W / 2) * 2); }
+        var c = p.Clips.Where(x => !x.Gap && x.W > 0).MaxBy(x => (long)x.W * x.H) ?? new Clip { W = 1920, H = 1080 }; int h = Math.Min(maxH, c.H); if (c.H > c.W) { int w0 = Math.Min(maxH, c.W); return (w0 / 2 * 2, (int)Math.Round((double)c.H * w0 / c.W / 2) * 2); }
         return ((int)Math.Round((double)c.W * h / c.H / 2) * 2, h / 2 * 2);
     }
-    public static bool Allowed(Project p, Kind k) => p.Clips.Count == 0 ? k is Kind.Mp3 or Kind.Soundboard : k switch
+    /// <summary>With only sound on the timeline a video is black, which is fine for anything but a GIF or an exact copy.</summary>
+    public static bool Allowed(Project p, Kind k) => p.Clips.Count == 0 ? p.Audio.Count > 0 && k is not (Kind.Gif or Kind.Lossless) : k switch
     {
-        Kind.P1440 => p.Clips.Max(c => Math.Min(c.W, c.H)) >= 1440, Kind.P1080 => p.Clips.Max(c => Math.Min(c.W, c.H)) >= 1080, Kind.Mobile => p.Clips.Max(c => Math.Min(c.W, c.H)) >= 720,
+        Kind.P1440 => ShortSide(p) >= 1440, Kind.P1080 => ShortSide(p) >= 1080, Kind.Mobile => ShortSide(p) >= 720,
         Kind.Lossless => p.Audio.Count == 0 && p.Plain && p.Clips.Count(c => !c.Gap) == 1 && p.Clips.All(c => c.Gap || c.Freeze == 0), _ => true
     };
 
     static async Task RunJob(ExportJob j)
     {
-        var p = j.P; var o = j.O; var ct = j.Cts.Token; double total = p.Clips.Count > 0 ? p.Length : p.Audio.Max(a => a.End);
-        double srcFps = p.Clips.Count > 0 ? Nice(p.Clips.Max(c => c.Fps)) : 60; double fps = Math.Min(o.Fps ?? srcFps, srcFps);
+        var p = j.P; var o = j.O; var ct = j.Cts.Token; double total = p.Length;
+        double srcFps = SourceFps(p); double fps = Math.Min(o.Fps ?? srcFps, srcFps);
         switch (o.Kind)
         {
             case Kind.Lossless:
@@ -209,7 +218,7 @@ public static class Exporter
                 }
             case Kind.Mp3 or Kind.Soundboard when o.Set is { } au:
                 {
-                    var (i, g) = Build(p, 0, 0, 0, true); string[] enc = [.. au.Format switch { "wav" => new[] { "-c:a", "pcm_s16le" }, "flac" => ["-c:a", "flac"], "m4a" => ["-c:a", "aac", "-b:a", au.AudioK + "k", "-movflags", "+faststart"], _ => ["-c:a", "libmp3lame", "-b:a", au.AudioK + "k"] }, "-ar", au.Hz.ToString(), "-ac", au.Mono ? "1" : "2"];
+                    var (i, g) = Build(p, 0, 0, 0, true); string[] enc = [.. au.Format switch { "wav" => new[] { "-c:a", "pcm_s16le", "-rf64", "auto" }, "flac" => ["-c:a", "flac"], "m4a" => ["-c:a", "aac", "-b:a", au.AudioK + "k", "-movflags", "+faststart"], _ => ["-c:a", "libmp3lame", "-b:a", au.AudioK + "k"] }, "-ar", au.Hz.ToString(), "-ac", au.Mono ? "1" : "2"];
                     if (!au.Loud) { await Enc(j, [.. i, "-filter_complex", g, "-map", "[aout]", .. enc], total, 0, 1, ct); return; }
                     var tmp = j.Output + ".tmp.wav"; try { await Enc(j, [.. i, "-filter_complex", g, "-map", "[aout]", "-c:a", "pcm_s24le"], total, 0, 0.6, ct, tmp); double gain = await LoudnessGain(tmp, ct); await Enc(j, ["-i", tmp, "-af", $"volume={N(gain)}dB,alimiter=limit=0.89:level=false:attack=2:release=60", .. enc], total, 0.6, 0.4, ct); } finally { TryDelete(tmp); }
                     return;
@@ -234,7 +243,7 @@ public static class Exporter
                 }
             case Kind.Discord: await Discord(j, p, o, total, srcFps, ct); return;
         }
-        bool vert = o.Kind == Kind.Vertical; (int W, int H, fps) = Shape(p, o);
+        bool vert = o.Kind == Kind.Vertical || o.Kind == Kind.Original && o.Set is { Shape.Length: > 0 } fr && Dims(p, fr.Shape, fr.Size).framed; (int W, int H, fps) = Shape(p, o);
         if (o.Kind == Kind.Mobile) fps = Math.Min(fps, o.Fps ?? 60);
         int q = o.Quality > 0 ? o.Quality : o.Kind switch { Kind.Original => 17, Kind.P1440 => 20, Kind.P1080 or Kind.Vertical => 20, _ => 28 };
         string max = o.Kind switch { Kind.Original => "120M", Kind.P1440 => "50M", Kind.P1080 or Kind.Vertical => "25M", _ => "5M" };
@@ -247,7 +256,14 @@ public static class Exporter
     /// <summary>A render with everything set in the render window.</summary>
     static async Task Choice(ExportJob j, Project p, RenderSet s, int W, int H, double fps, bool vert, string max, double total, CancellationToken ct)
     {
-        bool nv = s.Encoder != "cpu" && await Nvenc(s.Codec); int q = Math.Clamp(s.Quality, 8, 40); string M(double v) => (int)Math.Round(v * 1000) + "k"; double top = Math.Max(s.Max, s.Mbps); List<string> v;
+        if (s.Rate == "size")
+        {
+            // Aim for the size, look at what came out, and go a little lower if it is over.
+            double limit = s.MB * 1e6; var (vk, ak) = SizePlan(total, s); if (vk < 60) throw new InvalidOperationException($"{Ui.Time(total)} of video doesn't fit in {s.MB:0.##} MB. Allow a bigger file, or render a shorter part.");
+            for (int attempt = 0; attempt < 5; attempt++) { var x = s.Copy(); x.Rate = "vbr"; x.AudioK = ak; x.Mbps = vk / 1000.0; x.Max = x.Mbps * 1.5; await Choice(j, p, x, W, H, fps, vert, max, total, ct); long got = new FileInfo(j.Output).Length; if (got <= limit) return; vk = Math.Max(40, (int)(vk * limit / got * 0.95)); j.Status = "Shrinking to fit"; }
+            throw new InvalidOperationException($"This doesn't fit in {s.MB:0.##} MB at {W}×{H}. Pick a smaller size or frame rate, or allow a bigger file.");
+        }
+        bool nv = s.Encoder != "cpu" && !(s.Codec == "h264" && Math.Max(W, H) > 4096) && await Nvenc(s.Codec); int q = Math.Clamp(s.Quality, 8, 40); string M(double v) => (int)Math.Round(v * 1000) + "k"; double top = Math.Max(s.Max, s.Mbps); List<string> v;
         string[] rate = s.Rate == "cbr" ? ["-b:v", M(s.Mbps), "-minrate", M(s.Mbps), "-maxrate", M(s.Mbps), "-bufsize", M(s.Mbps)] : ["-b:v", M(s.Mbps), "-maxrate", M(top), "-bufsize", M(top * 2)];
         if (nv)
         {
@@ -260,6 +276,8 @@ public static class Exporter
         if (s.Codec == "hevc" && s.Format != "mkv") v.AddRange(["-tag:v", "hvc1"]); var c = Common(fps); if (s.Format == "mkv") c = c[..^2];
         await Picture(j, p, W, H, fps, vert, s.Sound, [.. v, .. c, .. s.Sound ? new[] { "-c:a", "aac", "-b:a", s.AudioK + "k", "-ar", s.Hz.ToString(), "-ac", s.Mono ? "1" : "2" } : []], total, ct);
     }
+    /// <summary>Kilobits a second for picture and sound that should land just under a file size.</summary>
+    public static (int vk, int ak) SizePlan(double seconds, RenderSet s) { double all = s.MB * 8000 * 0.96 / Math.Max(0.1, seconds); int ak = s.Sound ? Math.Min(s.AudioK, all > 2500 ? 320 : all > 1200 ? 192 : all > 500 ? 128 : 64) : 0; return ((int)Math.Clamp(all - ak, 0, 200000), ak); }
     static double Nice(double f) { foreach (var n in new[] { 24000 / 1001.0, 24, 25, 30000 / 1001.0, 30, 50, 60000 / 1001.0, 60, 120, 144, 240 }) if (Math.Abs(f - n) < 0.05) return Math.Round(n, 5); return Math.Round(f, 3); }
     static string[] Common(double fps) => ["-g", Math.Round(fps * 2).ToString(), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-movflags", "+faststart"];
     static string[] Video(string codec, bool nv, int q, string max)
@@ -284,7 +302,7 @@ public static class Exporter
     }
     static async Task Discord(ExportJob j, Project p, ExportOptions o, double total, double srcFps, CancellationToken ct)
     {
-        var plan = DiscordPlan(total, o.DiscordMB, srcFps, p.Clips.Max(c => Math.Min(c.W, c.H))); double limit = o.DiscordMB * 1000 * 1000; int vk = plan.vk; bool nv = await Nvenc();
+        var plan = DiscordPlan(total, o.DiscordMB, srcFps, ShortSide(p)); double limit = o.DiscordMB * 1000 * 1000; int vk = plan.vk; bool nv = await Nvenc();
         var (W, H) = p.Vertical ? (plan.h / 2 * 2, (int)Math.Round(plan.h * 16 / 9.0 / 2) * 2) : Frame(p, plan.h); double fps = Math.Min(o.Set?.Fps is > 0 and var df ? df : o.Fps ?? plan.fps, plan.fps);
         for (int attempt = 0; attempt < 4; attempt++)
         {

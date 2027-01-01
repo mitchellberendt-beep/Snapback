@@ -63,7 +63,7 @@ public partial class MainWindow
     void Compare(bool on) { if (Eng is not null) { Eng.Compare = on; Eng.Redraw(); } ShowViewBtn(); }
     List<object> ViewItems()
     {
-        bool crop = _tool == "crop", fx = Comparing; void Crop(bool on) { if (on == (_tool == "crop")) return; if (!on) SetTool(""); else if (_p.Clips.Count == 0) Say("Add a clip to the timeline first."); else OpenCrop(null); }
+        bool crop = _tool == "crop", fx = Comparing; void Crop(bool on) { if (on == (_tool == "crop")) return; if (!on) SetTool(""); else if (_p.Clips.Count == 0) Say(NoPicture); else OpenCrop(null); }
         return [Ui.Item("", "Normal view", "Esc", NormalView, true, Normal), new Separator(), Ui.Item("", "Crop view", "C", () => { bool f = fx && !crop; Crop(!crop); Compare(f); }, true, crop && !fx), Ui.Item("", "Effects view, before and after", null, () => { bool on = !(fx && !crop); Crop(false); Compare(on); }, true, fx && !crop), Ui.Item("", "Crop and effects together", null, () => { bool on = !(fx && crop); Crop(on); Compare(on); }, true, fx && crop)];
     }
 }

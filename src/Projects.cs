@@ -20,10 +20,10 @@ public partial class MainWindow
         try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); var s = Content(_p); File.WriteAllText(file + ".tmp", s); File.Move(file + ".tmp", file, true); _p.File = file; _p.Edited = true; _onDisk = s; _hold = false; _p.Save(); _h.Same(_p); ShowName(); Setup.Projects(); return true; }
         catch (Exception e) { Log.Write("save project: " + e.Message); Say("Couldn't save there: " + e.Message, true); return false; }
     }
-    void SaveFile() { Settle(); if (_p.File is { } f && File.Exists(f)) { if (WriteTo(f)) Say("Saved " + Path.GetFileName(f)); } else if (_p.Clips.Count + _p.Audio.Count == 0) Say("Add a clip to the timeline first."); else SaveWindow(false); }
+    void SaveFile() { Settle(); if (_p.File is { } f && File.Exists(f)) { if (WriteTo(f)) Say("Saved " + Path.GetFileName(f)); } else if (!Full) Say(Nothing); else SaveWindow(false); }
     void SaveFileAs()
     {
-        StopRecording(); if (_p.Clips.Count == 0 && _p.Audio.Count == 0) { Say("Add a clip to the timeline first."); return; } Settle(); Eng?.Pause(); SaveElsewhere(_p.File is null ? Styled(PlainName(), S.NameStyle) : _p.Name);
+        StopRecording(); if (!Full) { Say(Nothing); return; } Settle(); Eng?.Pause(); SaveElsewhere(_p.File is null ? Styled(PlainName(), S.NameStyle) : _p.Name);
     }
     /// <summary>Saving under a new name starts a separate version. The earlier file stays as it was last saved.</summary>
     void SaveCopy(string file)

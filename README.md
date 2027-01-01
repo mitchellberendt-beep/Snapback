@@ -8,9 +8,9 @@ Windows may say the publisher is unknown. Choose **More info**, then **Run anywa
 
 - Watch clips with each sound track on its own button
 - Cut, highlight, crop, add effects and transitions
-- Record your voice over a video, right on the timeline
+- Record your voice right on the timeline, with or without a video
 - Show only the View tab or only the Edit tab, if you just need one
-- Render for YouTube, TikTok or Discord
+- Render for YouTube, TikTok or Discord, as MP3 or WAV, or with your own settings
 - Your original clips are never changed
 
 Switching voice, game and chat separately only works if the clip was recorded with separate audio tracks. The [instructions](GUIDE.md#separate-voice-game-and-chat-in-obs) show how to set that up in OBS.

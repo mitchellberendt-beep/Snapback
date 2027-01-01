@@ -24,7 +24,7 @@ public sealed class Spinner : Grid
 public partial class MainWindow
 {
     async void DiscordView() { if (_path is null) return; bool plain = Bar.In is null && Bar.Out is null && _on.Count > 0 && _on[0] && _on.Skip(1).All(v => !v) && Math.Abs(_vol[0] - 1) < 0.01; if (plain && Fits(_path)) { CopyNow(_path); return; } if (await ViewProject() is { } x) DiscordCopy(x.p, x.r); }
-    void DiscordEdit() { StopRecording(); if (_p.Clips.Count == 0) { Say("Add a clip to the timeline first."); return; } Eng?.Pause(); DiscordCopy(_p, Line.Range); }
+    void DiscordEdit() { StopRecording(); if (!Full) { Say(Nothing); return; } Eng?.Pause(); DiscordCopy(_p, Line.Range); }
     /// <summary>For a finished render: copy it as it is when it is small enough.</summary>
     public async void DiscordFile(string path)
     {
@@ -37,7 +37,7 @@ public partial class MainWindow
     void DiscordCopy(Project p, (double a, double b)? range)
     {
         double len = range is { } r ? r.b - r.a : p.Length; var w = Ui.Dialog(this, "Copy for Discord", 470); if (!ShowActivated) w.ShowActivated = false; var s = new StackPanel { Margin = new Thickness(20) }; var head = Ui.Text("Make a small copy for Discord?", false, 17); head.FontWeight = FontWeights.SemiBold; s.Children.Add(head);
-        var plan = Exporter.DiscordPlan(len, S.DiscordMB, p.Clips.Max(c => c.Fps), p.Clips.Max(c => Math.Min(c.W, c.H))); var about = Ui.Text($"{Ui.Time(len)} squeezed under {S.DiscordMB:0.#} MB, at about {plan.h}p and {plan.fps:0} fps." + (plan.vk < 900 ? " It will look a bit rough. A shorter section looks better." : ""), true, 13); about.TextWrapping = TextWrapping.Wrap; about.Margin = new Thickness(0, 6, 0, 0); s.Children.Add(about);
+        var plan = Exporter.DiscordPlan(len, S.DiscordMB, Exporter.SourceFps(p), Exporter.ShortSide(p)); var about = Ui.Text($"{Ui.Time(len)} squeezed under {S.DiscordMB:0.#} MB, at about {plan.h}p and {plan.fps:0} fps." + (plan.vk < 900 ? " It will look a bit rough. A shorter section looks better." : ""), true, 13); about.TextWrapping = TextWrapping.Wrap; about.Margin = new Thickness(0, 6, 0, 0); s.Children.Add(about);
         var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0), Height = 24 }; var spin = new Spinner(20) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) }; var est = Ui.Text("Working out how long it takes…", false, 14); est.VerticalAlignment = VerticalAlignment.Center; line.Children.Add(spin); line.Children.Add(est); s.Children.Add(line);
         var b = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) }; var stop = new CancellationTokenSource(); double raw = 0; var go = Ui.Btn("Make it and copy", () => { w.Close(); StartExport(p, new ExportOptions { Kind = Kind.Discord, Name = p.Name, Range = range, DiscordMB = S.DiscordMB, CopyAfter = true, Estimate = raw }); }, true); go.IsDefault = true; b.Children.Add(Ui.Btn("Cancel", w.Close)); b.Children.Add(go); s.Children.Add(b); w.Content = s; w.Closed += (_, _) => stop.Cancel(); Measure(); w.ShowDialog();
         async void Measure()
@@ -57,7 +57,7 @@ public partial class MainWindow
     /// <summary>Leave a marker on the frame under the red line, or take away the one that is there.</summary>
     void AddMarker()
     {
-        if (Eng is null || _p.Clips.Count == 0) { Say("Add a clip to the timeline first."); return; } double t = FrameTime(Eng.Position); if (_p.Markers.Find(m => Math.Abs(m.T - t) < 0.004) is { } old) { DropMarker(old); return; }
+        if (Eng is null || !Full) { Say(Nothing); return; } double t = FrameTime(Eng.Position); if (_p.Markers.Find(m => Math.Abs(m.T - t) < 0.004) is { } old) { DropMarker(old); return; }
         _p.Markers.Add(new Marker { T = t }); _p.Markers.Sort((a, b) => a.T.CompareTo(b.T)); Commit(Eng.Position); Say($"Marker at {Ui.Time(t, true)}. Shift + {_p.Markers.FindIndex(m => m.T == t) + 1} comes back to it.");
     }
     void DropMarker(Marker m) { _p.Markers.Remove(m); if (Line.Selected == m) Line.Selected = null; Commit(Eng?.Position); Say("Marker removed"); }

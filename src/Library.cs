@@ -58,6 +58,8 @@ public sealed class Settings
     public bool SafeZone { get; set; } = true;
     /// <summary>Render settings saved as the default, by format.</summary>
     public Dictionary<string, RenderSet> RenderSets { get; set; } = [];
+    /// <summary>What Custom render was last used for.</summary>
+    public string CustomFormat { get; set; } = "video";
     public double DiscordMB { get; set; } = 10; /// <summary>How real Discord renders compare with the quick measurement.</summary>
     public double DiscordPace { get; set; } = 1.3;
     public double[]? Bounds { get; set; }

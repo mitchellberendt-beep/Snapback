@@ -11,7 +11,7 @@ namespace Snapback;
 public partial class MainWindow
 {
     public EditEngine? Eng; Project _p = new(); History _h = new(); IntPtr _wA; DateTime _lastL; TextBlock _undoHint = new();
-    string? CurrentEditPath => _p.Clips.Count > 0 && Eng is not null && _p.Clips[Math.Max(0, _p.IndexAt(Eng.Position))] is { Gap: false } c ? c.Path : null;
+    string? CurrentEditPath => Eng is null ? null : _p.ClipAt(Eng.Position)?.Path;
 
     void InitEdit()
     {
@@ -46,16 +46,7 @@ public partial class MainWindow
         if (sub.Length > 0) s.Children.Add(new TextBlock { Text = sub, FontSize = 11, Foreground = Ui.R("Dim"), HorizontalAlignment = HorizontalAlignment.Center }); return s;
     }
     void SetVertical(bool on) { if (_p.Vertical == on) { BuildProps(); return; } _p.Vertical = on; Commit(); Say(on ? "Showing it as a TikTok / Short" : "Showing it as a YouTube video"); }
-    void BuildRender()
-    {
-        var h = Ui.Text("Render", false, 15); h.FontWeight = FontWeights.SemiBold; RenderBox.Children.Add(h); _hint.Foreground = Ui.R("Dim"); RenderBox.Children.Add(_hint);
-        Button B(object content, string tip, string preset) { var b = new Button { Style = (Style)FindResource("Flat"), Background = Ui.R("Card"), BorderBrush = Ui.R("CardLine"), BorderThickness = new Thickness(1), Content = content, ToolTip = tip, Padding = new Thickness(6, 8, 6, 7), Margin = new Thickness(2) }; b.Click += (_, _) => Render(preset); return b; }
-        var g = new UniformGrid { Columns = 2 }; g.Children.Add(B(Ui.Tool("\uE768", "YouTube", YtA, YtB, 26, 14), "MP4 at the clip's full size and frame rate, high quality", "youtube")); g.Children.Add(B(Ui.Tool("\uE8EA", "TikTok", TtA, TtB, 26, 14), "1080×1920 MP4 using your TikTok framing, kept small enough for the phone app", "tiktok")); RenderBox.Children.Add(g);
-        var both = B(new TextBlock { Text = "Render both", FontSize = 14.5, FontWeight = FontWeights.SemiBold }, "One YouTube file and one TikTok file, named to match", "both"); both.Background = Ui.R("PrimaryG"); RenderBox.Children.Add(both);
-        var snd = B(Ui.Tool("\uE8D6", "Audio only (MP3)", "#F7B955", "#E0653A", 24, 13.5), "The sound of your edit as an MP3, with no video", "audio"); RenderBox.Children.Add(snd); var more = new Button { Style = (Style)FindResource("Flat"), Content = "More formats…", FontSize = 12, Foreground = Ui.R("Dim"), Margin = new Thickness(2, 1, 2, 0), Padding = new Thickness(6, 3, 6, 3) }; more.Click += (_, _) => ExportEdit(); var dc = new Button { Style = (Style)FindResource("Flat"), Content = Ui.Tool("\uE8F2", "Copy for Discord", "#7C8CFF", "#4A55D8", 22, 12.5), Background = Ui.R("Raised"), Margin = new Thickness(2, 4, 2, 2), Padding = new Thickness(8, 5, 8, 5), ToolTip = "Make a small version and copy it, ready to paste" }; dc.Click += (_, _) => DiscordEdit(); RenderBox.Children.Add(dc); RenderBox.Children.Add(more);
-    }
-    void RenderHint() { _hint.Foreground = Lit ? Ui.B("#F2C14E") : Ui.R("Dim"); _hint.Text = Line.Range is { } r ? $"Highlighted part only, {Ui.Time(r.b - r.a, true)}" : _p.Clips.Count + _p.Audio.Count == 0 ? "Nothing on the timeline yet" : $"Whole timeline, {Ui.Time(_p.Length - _p.ContentStart, true)}"; }
-    void Render(string preset) { StopRecording(); if (_p.Clips.Count == 0 && (preset != "audio" || _p.Audio.Count == 0)) { Say("Add a clip to the timeline first."); return; } Eng?.Pause(); AskRender(_p, Line.Range, preset); }
+    void Render(string preset) { StopRecording(); if (!Full) { Say(Nothing); return; } Eng?.Pause(); AskRender(_p, Line.Range, preset); }
     ToggleButton _loopBtn = null!; bool LoopOn => _loopBtn.IsChecked == true;
     void ZoomLine(double f) { double c = Line.Position; Line.Pps = Math.Clamp(Line.Pps * f, 0.02, 2400); Line.Scroll = Math.Max(0, c * Line.Pps - Line.ActualWidth / 2); Line.Refresh(); }
     void TimeScroll_Scroll(object s, ScrollEventArgs e) { Line.Scroll = e.NewValue; Line.InvalidateVisual(); Line.SetPosition(Line.Position, false); }
@@ -71,14 +62,14 @@ public partial class MainWindow
     /// <summary>The clip being watched goes on the timeline, unless that would throw away unfinished work.</summary>
     void EnterEdit()
     {
-        HideAsk(); if (_path is not { } path || !Paths.IsVideo(path)) { if (_p.Clips.Count == 0 && Project.Recent(1) is [{ } r]) Ask($"Carry on with your last edit, \"{r.p.Name}\"?", ("Open it", () => LoadProject(r.p)), ("Open recent project…", () => Ui.Popup(RecentItems()))); return; }
+        HideAsk(); if (_path is not { } path || !Paths.IsVideo(path)) { if (!Full && Project.Recent(1) is [{ } r]) Ask($"Carry on with your last edit, \"{r.p.Name}\"?", ("Open it", () => LoadProject(r.p)), ("Open recent project…", () => Ui.Popup(RecentItems()))); return; }
         TakeIn(path);
     }
     void TakeIn(string path)
     {
         HideAsk(); if (_p.Clips.Any(c => c.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) return;
-        if (_p.Clips.Count == 0 || !_p.Edited) { StartWith(path); return; }
-        var n = Path.GetFileNameWithoutExtension(path); Ask($"You have an edit in progress. What about \"{n}\"?", ("Start a new edit with it", () => StartWith(path)), ("Add it to the end", () => AddToTimeline([path], _p.Length)), ("Leave it", () => { }));
+        if (!Full || !_p.Edited) { StartWith(path); return; }
+        var n = Path.GetFileNameWithoutExtension(path); Ask($"You have an edit in progress. What about \"{n}\"?", ("Start a new edit with it", () => StartWith(path)), ("Add it to the end", () => AddToTimeline([path], _p.VideoLength)), ("Leave it", () => { }));
     }
     async void StartWith(string path)
     {
@@ -114,7 +105,7 @@ public partial class MainWindow
     // ------------------------------------------------------------ changing the timeline
     async void AddToTimeline(string[] files, double? at = null)
     {
-        HideAsk(); bool first = _p.Clips.Count == 0; double pos = at ?? _p.Length, keep = at ?? (first ? 0 : files.Any(Paths.IsVideo) ? _p.Length : Eng?.Position ?? 0), apos = at ?? Eng?.Position ?? 0; int added = 0;
+        HideAsk(); bool first = _p.Clips.Count == 0, film = files.Any(Paths.IsVideo), fit = !Full || first && film; double pos = at ?? _p.VideoLength, keep = film && first ? 0 : at ?? (film ? _p.VideoLength : Eng?.Position ?? 0), apos = at ?? Eng?.Position ?? 0; int added = 0;
         foreach (var f in files.OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase))
             try
             {
@@ -122,7 +113,7 @@ public partial class MainWindow
                 else if (Paths.IsAudio(f)) { var a = await Project.NewAudio(f, apos); _p.Audio.Add(a); UsedSound(f); Line.Selected = a; apos = a.End; added++; }
             }
             catch (Exception e) { Say(Path.GetFileName(f) + ": " + e.Message, true); }
-        if (added == 0) { Say("Those files aren't video or audio.", true); return; } while (_p.TrackOn.Count < 8) { _p.TrackOn.Add(false); } while (_p.TrackVol.Count < 8) _p.TrackVol.Add(1); Commit(Math.Min(keep, _p.Length)); if (first) Line.Fit();
+        if (added == 0) { Say("Those files aren't video or audio.", true); return; } while (_p.TrackOn.Count < 8) { _p.TrackOn.Add(false); } while (_p.TrackVol.Count < 8) _p.TrackVol.Add(1); Commit(Math.Min(keep, _p.Length)); if (fit) Line.Fit();
     }
     /// <summary>Music and sounds go in at the red line. Videos go after the last clip.</summary>
     void ImportDialog()
@@ -134,21 +125,22 @@ public partial class MainWindow
     void Split()
     {
         if (Eng is null) return; double t = Eng.Position;
-        if (Line.Selected is AudioClip a && t > a.Start + 0.02 && t < a.End - 0.02) { var b = a.Copy(); double cut = a.In + (t - a.Start); a.Out = cut; a.FadeOut = 0; b.In = cut; b.Start = t; b.FadeIn = 0; _p.Audio.Add(b); Line.Selected = b; Commit(t); return; }
-        if (_p.Clips.Count > 0 && _p.Clips[_p.IndexAt(t)].Gap) { Say("There's nothing to split in the blank space."); return; }
+        if (Line.Selected is AudioClip a && t > a.Start + 0.02 && t < a.End - 0.02) { Line.Selected = _p.Cut(a, t); Commit(t); return; }
+        // With no picture here, the added audio is what there is to split.
+        if (_p.ClipAt(t) is null) { var under = _p.Audio.Where(x => t > x.Start + 0.02 && t < x.End - 0.02).ToList(); if (under.Count == 0) { Say(Full ? "There's nothing to split here. Move the red line to where you want the cut." : Nothing); return; } foreach (var x in under) Line.Selected = _p.Cut(x, t); Commit(t); return; }
         int n = _p.Clips.Count, i = _p.SplitAt(t); if (_p.Clips.Count == n) { Say("Move the red line to where you want the cut."); return; } Line.Selected = _p.Clips[i]; Commit(t);
     }
     void DeleteSel()
     {
         if (KeysOpen && Strip.Selected is not null) { DeleteKey(); return; } if (Line.Selected is Marker mk) { DropMarker(mk); return; } if (Line.Selected is TransSel tr) { RemoveTrans(tr.B); return; }
-        if (Lit && (Line.Selected is null || Line.Selected is Clip)) { CutRange(); return; } if (Line.Selected is Clip c) { double at = _p.StartOf(_p.Clips.IndexOf(c)); double pos = Eng?.Position ?? 0, len = c.Length; _p.Remove(c); Line.Selected = null; Commit(pos <= at ? pos : pos >= at + len ? pos - len : at); }
+        if (Lit && (Line.Selected is null || Line.Selected is Clip)) { CutRange(); return; } if (Line.Selected is Clip c) { double at = _p.StartOf(_p.Clips.IndexOf(c)); double pos = Eng?.Position ?? 0, len = c.Length; bool end = c == _p.Clips[^1]; _p.Remove(c); Line.Selected = null; Commit(pos <= at || end && _p.Length > at + 0.01 ? pos : pos >= at + len ? pos - len : at); }
         else if (Line.Selected is AudioClip a) { _p.Audio.Remove(a); Line.Selected = null; Commit(); } else Say("Click a clip first, then delete it.");
     }
-    void CutRange() { if (Line.Range is not { } r) return; _p.CutOut(r.a, r.b); Light(null); Line.Selected = null; Commit(r.a); }
+    void CutRange() { if (Line.Range is not { } r) return; if (SoundOnly) _p.CutAudio(r.a, r.b, true); else _p.CutOut(r.a, r.b); Light(null); Line.Selected = null; Commit(r.a); }
     void KeepRange() { if (Line.Range is not { } r) return; var s = _p.Slice(r.a, r.b); _p.Clips = s.Clips; _p.Audio = s.Audio; _p.Crop = s.Crop; _p.Fx = s.Fx; _p.Markers = s.Markers; Light(null); Line.Selected = null; Commit(0); }
-    void TrimTo(bool start) { if (Eng is null || _p.Clips.Count == 0) return; double t = Eng.Position; if (Line.Selected is AudioClip a) { if (t <= a.Start || t >= a.End) return; if (start) { a.In += t - a.Start; a.Start = t; } else a.Out = a.In + (t - a.Start); Commit(t); return; } int i = _p.IndexAt(t); double s = _p.StartOf(i), e = s + _p.Clips[i].Length; if (_p.Clips[i].Gap) return; if (start) { _p.Blank(s, t); Commit(t); } else { _p.Blank(t, e); Commit(Math.Max(0, t - 0.01)); } }
+    void TrimTo(bool start) { if (Eng is null) return; double t = Eng.Position; if ((Line.Selected as AudioClip ?? (_p.ClipAt(t) is null ? _p.AudioAt(t) : null)) is { } a) { if (t <= a.Start || t >= a.End) return; if (start) { a.In += t - a.Start; a.Start = t; } else a.Out = a.In + (t - a.Start); Commit(t); return; } if (_p.ClipAt(t) is null) { Say(Full ? "Move the red line onto what you want to trim." : Nothing); return; } int i = _p.IndexAt(t); double s = _p.StartOf(i), e = s + _p.Clips[i].Length; if (_p.Clips[i].Gap) return; if (start) { _p.Blank(s, t); Commit(t); } else { _p.Blank(t, e); Commit(Math.Max(0, t - 0.01)); } }
     void CloseGaps() { double at = Eng?.Position ?? 0, t = 0, less = 0; foreach (var c in _p.Clips) { if (c.Gap && t < at) less += Math.Min(c.Length, at - t); t += c.Length; } for (int i = _p.Clips.Count - 1; i >= 0; i--) if (_p.Clips[i].Gap) { double a = _p.StartOf(i), n = _p.Clips[i].Length; _p.Clips.RemoveAt(i); _p.Ripple(a, -n); } Line.Selected = null; Commit(at - less); }
-    void Freeze() { if (Eng is null || _p.Clips.Count == 0) return; double t = Eng.Position; int k = _p.IndexAt(t); var src = _p.Clips[k]; if (src.Freeze > 0) { Say("Move the red line onto a moving clip first."); return; } double at = src.Snap(src.ToSource(t - _p.StartOf(k))); int i = _p.SplitAt(t); var f = src.Copy(); f.In = Math.Min(at, src.SrcDuration - 1 / src.Fps); f.Out = f.In; f.Speed = 1; f.Freeze = 1.5; f.FadeIn = f.FadeOut = f.ShowIn = f.ShowOut = 0; f.Over = 0; if (src.Crop.Count > 0) f.Crop = [new CropKey { T = f.In, Box = CropKey.At(src.Crop, at) }]; foreach (var x in f.Fx) { (x.A, x.B) = x.At(at); x.Keys.Clear(); } _p.Clips.Insert(i, f); Line.Selected = f; Commit(t); }
+    void Freeze() { if (Eng is null) return; double t = Eng.Position; if (_p.ClipAt(t) is null) { Say("Move the red line onto a moving clip first."); return; } int k = _p.IndexAt(t); var src = _p.Clips[k]; if (src.Freeze > 0) { Say("Move the red line onto a moving clip first."); return; } double at = src.Snap(src.ToSource(t - _p.StartOf(k))); int i = _p.SplitAt(t); var f = src.Copy(); f.In = Math.Min(at, src.SrcDuration - 1 / src.Fps); f.Out = f.In; f.Speed = 1; f.Freeze = 1.5; f.FadeIn = f.FadeOut = f.ShowIn = f.ShowOut = 0; f.Over = 0; if (src.Crop.Count > 0) f.Crop = [new CropKey { T = f.In, Box = CropKey.At(src.Crop, at) }]; foreach (var x in f.Fx) { (x.A, x.B) = x.At(at); x.Keys.Clear(); } _p.Clips.Insert(i, f); Line.Selected = f; Commit(t); }
     void MarkEdit(bool start) { if (Eng is null || _p.Length <= 0) return; double t = Eng.Position, a = Line.Range?.a ?? 0, b = Line.Range?.b ?? _p.Length; if (start) a = t; else b = t; if (b - a < 0.02) { if (start) b = _p.Length; else a = 0; } Line.Mark((a, b)); }
 
     bool EditKey(Key k, bool ctrl)
@@ -167,28 +159,28 @@ public partial class MainWindow
     List<object> EditMenu(object? o, double t)
     {
         if (Line.Range is { } lit && t >= lit.a && t <= lit.b && (o is null || o is Clip || o is AudioClip)) return LitMenu();
-        bool gap = o is Clip { Gap: true }; var c = gap ? null : o as Clip; var a = o as AudioClip; bool any = _p.Clips.Count > 0; var l = new List<object>();
+        bool gap = o is Clip { Gap: true }; var c = gap ? null : o as Clip; var a = o as AudioClip; bool any = Any, some = Full; var l = new List<object>();
         IEnumerable<object> Kinds(int i) => Trans.All.Select(t => (object)Ui.Item(t.Icon, t.Name + (t.Sound.Length > 0 ? "   ♪" : ""), null, () => AddTrans(t.Id, i), true, _p.Clips[i].Over > 0 && _p.Clips[i].Trans == t.Id));
         if (o is Marker mm) return MarkerMenu(mm); if (o is TransSel ts) { int i = _p.Clips.IndexOf(ts.B); return [Ui.Sub("\uE8AB", "Change to", Kinds(i)), Ui.Item("\uE768", "Play it", null, () => SampleCut(i)), Ui.Item("\uE713", "Length and sound…", "X", () => { Line.Selected = o; SetTool("trans"); }), Ui.Item("\uE74D", "Remove transition", "Del", () => RemoveTrans(ts.B))]; }
         if (o is Fx ov) return [Ui.Item("\uE790", "Edit " + FxDef.Of(ov.Type)!.Name, null, () => { Line.Selected = null; _fxAll = true; _fxOne = ov.Type; _fx = ov.Keys.Count > 0 ? ov : null; if (_tool == "fx") BuildProps(); else SetTool("fx"); }), Ui.Item(ov.On ? "\uED1A" : "\uE7B3", ov.On ? "Switch off" : "Switch on", null, () => { ov.On = !ov.On; Commit(); }), new Separator(), Ui.Item("\uE74D", "Remove " + FxDef.Of(ov.Type)!.Name, null, () => { _p.Fx.Remove(ov); Commit(); })];
         if (o is FxKey ok) return [Ui.Item("\uE74D", "Remove this key", "Del", () => { var f = _p.Fx.Find(x => x.Keys.Contains(ok)); if (f is null) return; if (f.Keys.Count == 1) (f.A, f.B) = (ok.A, ok.B); f.Keys.Remove(ok); Strip.Selected = null; Line.Selected = null; Commit(); }), new Separator(), .. Enum.GetValues<Ease>().Select(e => (object)Ui.Item("", CropKey.Name(e), null, () => { ok.Ease = e; Commit(); }, true, ok.Ease == e))];
         if (o is Project or CropKey) return [Ui.Item("\uE7A8", "Crop the whole video", "C", () => OpenCrop(null)), Ui.Item("\uE790", "Effects on the whole video", "E", () => { Line.Selected = null; _fxAll = true; SetTool("fx"); }), new Separator(), Ui.Item("\uE74D", "Remove this key", "Del", () => { Strip.Selected = (CropKey)o; Eng!.CropTarget ??= _p; DeleteKey(); if (_tool != "crop") Eng.CropTarget = null; }, o is CropKey), Ui.Item("\uE74D", "Remove the whole-video crop", null, () => { _p.Crop.Clear(); Commit(); }, _p.Crop.Count > 0), Ui.Item("\uE74D", "Remove the whole-video effects", null, () => { _p.Fx.Clear(); Commit(); }, _p.Fx.Count > 0)]; if (gap) { l.Add(Ui.Item("\uE74D", "Close this gap", "Del", DeleteSel)); o = null; } if (_p.HasGaps) { l.Add(Ui.Item("\uE8C6", "Close all gaps", null, CloseGaps)); l.Add(new Separator()); }
-        l.AddRange(new object[] { Ui.Item("\uE8C6", "Split at the red line", "S", Split, any), Ui.Item("\uE76B", "Trim start to the red line", "[", () => TrimTo(true), any), Ui.Item("\uE76C", "Trim end to the red line", "]", () => TrimTo(false), any), Ui.Item("\uE74D", "Delete and close the gap", "Del", DeleteSel, o is not null || Line.Range is not null), new Separator() });
+        l.AddRange(new object[] { Ui.Item("\uE8C6", "Split at the red line", "S", Split, some), Ui.Item("\uE76B", "Trim start to the red line", "[", () => TrimTo(true), some), Ui.Item("\uE76C", "Trim end to the red line", "]", () => TrimTo(false), some), Ui.Item("\uE74D", "Delete and close the gap", "Del", DeleteSel, o is not null || Line.Range is not null), new Separator() });
         if (c is not null)
         {
             l.Add(Ui.Item("\uE7A8", "Crop this clip…", null, () => OpenCrop(c))); l.Add(Ui.Item("\uE790", "Effects on this clip…", "E", () => { _fxAll = false; SetTool("fx"); })); int ci = _p.Clips.IndexOf(c); if (ci > 0 && !_p.Clips[ci - 1].Gap) l.Add(Ui.Sub("\uE8AB", "Transition at its start", Kinds(ci))); if (ci + 1 < _p.Clips.Count && !_p.Clips[ci + 1].Gap) l.Add(Ui.Sub("\uE8AB", "Transition at its end", Kinds(ci + 1))); l.Add(new Separator());
             l.Add(Ui.Sub("\uEC4A", "Speed", new[] { 0.25, 0.5, 0.75, 1, 1.5, 2, 4 }.Select(s => (object)Ui.Item("", $"{s:0.##}×", null, () => { c.Speed = s; Commit(); }, c.Freeze == 0, c.Speed == s)))); l.Add(Ui.Sub("\uE8A3", "Punch-in zoom", new[] { 1, 1.25, 1.5, 2, 3 }.Select(z => (object)Ui.Item("", z == 1 ? "Off" : $"{z:0.##}×", null, () => { c.Crop.Clear(); c.Zoom = z; Commit(); }, true, c.Crop.Count == 0 && Math.Abs(c.Zoom - z) < 0.01)))); l.Add(Ui.Item("\uE722", "Add freeze frame here", null, Freeze, c.Freeze == 0));
             l.Add(Ui.Item("\uE8C8", "Duplicate", null, () => { var d = c.Copy(); d.Over = 0; int at = _p.Clips.IndexOf(c) + 1; if (at < _p.Clips.Count) _p.Clips[at].Over = 0; _p.Clips.Insert(at, d); Line.Selected = d; Commit(); })); l.Add(Ui.Item("\uE7A7", "Reset this clip's effects", null, () => { c.Speed = 1; c.Zoom = 1; c.ZoomX = c.ZoomY = c.Pan = 0.5; c.Volume = 1; c.FadeIn = c.FadeOut = 0; c.Opacity = 1; c.ShowIn = c.ShowOut = 0; c.Crop.Clear(); c.Fx.Clear(); Commit(); }));
         }
-        if (a is not null) l.Add(Ui.Item("\uE8C8", "Duplicate", null, () => { var d = a.Copy(); d.Start = a.End; _p.Audio.Add(d); Line.Selected = d; Commit(); }));
+        if (a is not null) l.Add(Ui.Item("\uE74F", a.Volume <= 0.001 ? "Unmute" : "Mute", null, () => { a.Volume = a.Volume <= 0.001 ? 1 : 0; Commit(); })); if (a is not null) l.Add(Ui.Item("\uE8C8", "Duplicate", null, () => { var d = a.Copy(); d.Start = a.End; _p.Audio.Add(d); Line.Selected = d; Commit(); }));
         if (c is not null) { double lim = Math.Min(0.5, c.Length / 3); l.Add(Ui.Item("\uE995", c.ShowIn > 0 ? "Remove picture fade in" : "Fade picture in from black", null, () => { c.ShowIn = c.ShowIn > 0 ? 0 : lim; Commit(); })); l.Add(Ui.Item("\uE992", c.ShowOut > 0 ? "Remove picture fade out" : "Fade picture out to black", null, () => { c.ShowOut = c.ShowOut > 0 ? 0 : lim; Commit(); })); }
         if (o is not null) { double fi = c?.FadeIn ?? a!.FadeIn, fo = c?.FadeOut ?? a!.FadeOut, len = c?.Length ?? a!.Length; l.Add(Ui.Item("\uE995", c is null ? fi > 0 ? "Remove fade in" : "Fade in" : fi > 0 ? "Remove sound fade in" : "Fade sound in", null, () => { double v = fi > 0 ? 0 : Math.Min(0.5, len / 3); if (c is not null) c.FadeIn = v; else a!.FadeIn = v; Commit(); })); l.Add(Ui.Item("\uE992", c is null ? fo > 0 ? "Remove fade out" : "Fade out" : fo > 0 ? "Remove sound fade out" : "Fade sound out", null, () => { double v = fo > 0 ? 0 : Math.Min(0.5, len / 3); if (c is not null) c.FadeOut = v; else a!.FadeOut = v; Commit(); })); l.Add(Ui.Item("\uE8DA", "Show file in File Explorer", null, () => Reveal(c?.Path ?? a!.Path))); l.Add(new Separator()); }
-        l.Add(Ui.Item("\uE7A8", "Highlight from the red line", "I", () => MarkEdit(true), any)); l.Add(Ui.Item("\uE7A8", "Highlight up to the red line", "O", () => MarkEdit(false), any)); if (c is not null) l.Add(Ui.Item("\uE8B3", "Highlight this clip", null, () => { double s = _p.StartOf(_p.Clips.IndexOf(c)); Line.Selected = null; Light((s, s + c.Length)); })); l.Add(Ui.Item("\uE8B3", "Highlight everything", "Ctrl+A", LightAll, any)); l.Add(Ui.Item("\uE77F", "Paste at the red line", "Ctrl+V", PasteLit, _held.Count > 0));
-        l.Add(Ui.Sub("\uE74E", Line.Range is not null ? "Save highlighted part as" : c is not null ? "Save this clip as" : "Save timeline as", [Ui.Item("\uE8D6", "Audio only (MP3)", null, () => QuickEdit(Kind.Mp3, o)), Ui.Item("\uE767", "Soundboard MP3", null, () => QuickEdit(Kind.Soundboard, o)), Ui.Item("\uE8BD", "Discord clip", null, () => QuickEdit(Kind.Discord, o), any), Ui.Item("\uE8B9", "GIF", null, () => QuickEdit(Kind.Gif, o), any), new Separator(), Ui.Item("\uEDE1", "More formats…", "Ctrl+E", ExportEdit)]));
-        l.Add(new Separator()); l.Add(Ui.Item("\uE7C1", "Marker here", "M", AddMarker, any)); l.Add(Ui.Sub("\uE9D9", "Waveforms", WaveItems())); l.Add(Ui.Item("\uE8B5", "Import…", "Ctrl+I", ImportDialog)); l.Add(Ui.Item("\uE720", Recording ? "Stop recording" : "Record your voice", "R", ToggleRecord)); l.Add(Ui.Item("\uE7A7", "Undo", "Ctrl+Z", () => Undo(false), _h.CanUndo)); l.Add(Ui.Item("\uE7A6", "Redo", "Ctrl+Y", () => Undo(true), _h.CanRedo)); return l;
+        l.Add(Ui.Item("\uE7A8", "Highlight from the red line", "I", () => MarkEdit(true), some)); l.Add(Ui.Item("\uE7A8", "Highlight up to the red line", "O", () => MarkEdit(false), some)); if (a is not null) l.Add(Ui.Item("\uE8B3", "Highlight this sound", null, () => { Line.Selected = null; Light((a.Start, a.End)); })); if (c is not null) l.Add(Ui.Item("\uE8B3", "Highlight this clip", null, () => { double s = _p.StartOf(_p.Clips.IndexOf(c)); Line.Selected = null; Light((s, s + c.Length)); })); l.Add(Ui.Item("\uE8B3", "Highlight everything", "Ctrl+A", LightAll, some)); l.Add(Ui.Item("\uE77F", "Paste at the red line", "Ctrl+V", PasteLit, _held.Count + _heldSound.Count > 0));
+        l.Add(Ui.Sub("\uE74E", Line.Range is not null ? "Save highlighted part as" : c is not null ? "Save this clip as" : "Save timeline as", [Ui.Item("\uE8D6", "Audio only (MP3)", null, () => QuickEdit(Kind.Mp3, o)), Ui.Item("\uE8D6", "Audio only (WAV)", null, () => QuickEdit(Kind.Mp3, o, RenderSet.For("wav"))), Ui.Item("\uE767", "Soundboard MP3", null, () => QuickEdit(Kind.Soundboard, o)), Ui.Item("\uE8BD", "Discord clip", null, () => QuickEdit(Kind.Discord, o), some), Ui.Item("\uE8B9", "GIF", null, () => QuickEdit(Kind.Gif, o), any), new Separator(), Ui.Item("\uEDE1", "Custom render…", "Ctrl+E", ExportEdit)]));
+        l.Add(new Separator()); l.Add(Ui.Item("\uE7C1", "Marker here", "M", AddMarker, some)); l.Add(Ui.Sub("\uE9D9", "Waveforms", WaveItems())); l.Add(Ui.Item("\uE8B5", "Import…", "Ctrl+I", ImportDialog)); l.Add(Ui.Item("\uE720", Recording ? "Stop recording" : "Record your voice", "R", ToggleRecord)); l.Add(Ui.Item("\uE7A7", "Undo", "Ctrl+Z", () => Undo(false), _h.CanUndo)); l.Add(Ui.Item("\uE7A6", "Redo", "Ctrl+Y", () => Undo(true), _h.CanRedo)); return l;
     }
-    void QuickEdit(Kind k, object? o) { (double, double)? r = Line.Range; if (r is null && o is Clip c) { double s = _p.StartOf(_p.Clips.IndexOf(c)); r = (s, s + c.Length); } StartExport(_p, new ExportOptions { Kind = k, Name = _p.Name, Range = r, DiscordMB = S.DiscordMB }); }
-    void ExportEdit() { StopRecording(); if (_p.Clips.Count == 0 && _p.Audio.Count == 0) { Say("Add a clip to the timeline first."); return; } Eng?.Pause(); AskRender(_p, Line.Range, _p.Vertical ? "tiktok" : "youtube"); }
+    void QuickEdit(Kind k, object? o, RenderSet? set = null) { (double, double)? r = Line.Range; if (r is null && o is Clip c) { double s = _p.StartOf(_p.Clips.IndexOf(c)); r = (s, s + c.Length); } StartExport(_p, new ExportOptions { Kind = k, Name = _p.Name, Range = r, DiscordMB = S.DiscordMB, Set = set }); }
+    void ExportEdit() => Render("custom");
 
     // ------------------------------------------------------------ track headers and clip settings
     void ToggleLane(int i) { if (i >= _p.TrackOn.Count) return; Project.Toggle(_p.TrackOn, i); Commit(); }

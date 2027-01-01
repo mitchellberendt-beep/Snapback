@@ -19,7 +19,7 @@ public sealed class EditEngine : IDisposable
     readonly Deck[] _d = new Deck[2]; int _a; readonly Stage _stage; readonly VideoHost _host;
     Deck Act => _d[_a]; Deck Next => _d[1 - _a];
     readonly Dictionary<AudioClip, (Mpv m, bool ready)> _aud = new(); List<AudioClip> _sfx = []; IEnumerable<AudioClip> Sounds => P.Audio.Concat(_sfx);
-    List<Run> _runs = [];
+    List<Run> _runs = []; readonly Clip _rest = new() { Gap = true, Fps = 60 }; // black, for added audio that plays where there is no clip
     readonly Stopwatch _clock = new(); double _clockBase;
     HashSet<string> _lost = []; // files that are gone, which must not show the last picture instead
     double _lastDrift; bool _mixing, _stalled, _dirty = true;
@@ -48,7 +48,7 @@ public sealed class EditEngine : IDisposable
     }
 
     /// <summary>For testing: play the edit through one particular output.</summary>
-    internal string TestOutput(string name) { var l = Act.M.Get("audio-device-list") ?? ""; var m = System.Text.RegularExpressions.Regex.Match(l, "\"name\":\"([^\"]+)\",\"description\":\"[^\"]*" + System.Text.RegularExpressions.Regex.Escape(name)); if (!m.Success) return "no output " + l; foreach (var d in _d) d.M.Set("audio-device", m.Groups[1].Value); return m.Groups[1].Value; }
+    internal string TestOutput(string name) { var l = Act.M.Get("audio-device-list") ?? ""; var m = System.Text.RegularExpressions.Regex.Match(l, "\"name\":\"([^\"]+)\",\"description\":\"[^\"]*" + System.Text.RegularExpressions.Regex.Escape(name)); if (!m.Success) return "no output " + l; _out = m.Groups[1].Value; foreach (var d in _d) d.M.Set("audio-device", _out); foreach (var v in _aud.Values) v.m.Set("audio-device", _out); return _out; } string? _out;
     public void SetProject(Project p) { P = p; _crop = null; Rebuild(); }
 
     /// <summary>Call after any change to the timeline.</summary>
@@ -61,6 +61,7 @@ public sealed class EditEngine : IDisposable
             if (l.Count > 0 && P.Clips[i - 1].FlowsInto(c)) { l[^1].End += c.Length; l[^1].Last = i; }
             else l.Add(new Run { C = c, Start = t, End = t + c.Length, First = i, Last = i });
         }
+        double film = P.VideoLength, all0 = P.Length; if (all0 > film + 1e-3) { _rest.Freeze = all0 - film; _rest.Fps = P.Clips.FindLast(c => !c.Gap)?.Fps ?? 60; l.Add(new Run { C = _rest, Start = film, End = all0, First = -1, Last = -1 }); }
         _runs = l; _dirty = true; _lost = P.Clips.Where(c => !c.Gap && !File.Exists(c.Path)).Select(c => c.Path).ToHashSet();
         try { var want = P.Whooshes(); _sfx = want.Select(w => _sfx.Find(o => o.Path == w.Path && Math.Abs(o.Start - w.Start) < 1e-6 && o.Volume == w.Volume && o.In == w.In) ?? w).ToList(); } catch (Exception e) { Log.Write("sound: " + e.Message); _sfx = []; }
         var all = Sounds.ToHashSet(); foreach (var k in _aud.Keys.Where(k => !all.Contains(k)).ToList()) { _aud[k].m.Dispose(); _aud.Remove(k); }
@@ -131,7 +132,7 @@ public sealed class EditEngine : IDisposable
         Put(Act, r, t); bool mix = NextOf(r) is { } n && t >= n.Start && n.Start < r.End;
         if (Playing && r.C.Freeze == 0 && !mix) Act.M.Pause(false); else Act.M.Pause(true);
         if (Playing && mix) _stalled = true; // both sides of the transition start together, in Tick
-        _clockBase = t; _clock.Restart();
+        _clockBase = t; _clock.Restart(); _wait = Playing ? Environment.TickCount64 + 600 : 0;
         foreach (var (k, v) in _aud.ToList()) { v.m.Pause(true); _aud[k] = (v.m, false); }
         if (!_scrub || mix) { Next.M.Pause(true); PrepareNext(); }
     }
@@ -142,7 +143,7 @@ public sealed class EditEngine : IDisposable
     {
         if (_runs.Count == 0) return;
         if (Position >= P.Length - 0.02) Seek(LoopRange?.a ?? 0);
-        Playing = true; _clockBase = Position; _clock.Restart(); PrepareNext(); if (Act.Run is { } r && NextOf(r) is { } n && Position >= n.Start && n.Start < r.End) _stalled = true; else if (Act.Run?.C.Freeze == 0) Act.M.Pause(false); StateChanged?.Invoke();
+        Playing = true; _clockBase = Position; _clock.Restart(); _wait = Environment.TickCount64 + 600; PrepareNext(); if (Act.Run is { } r && NextOf(r) is { } n && Position >= n.Start && n.Start < r.End) _stalled = true; else if (Act.Run?.C.Freeze == 0) Act.M.Pause(false); StateChanged?.Invoke();
     }
     /// <summary>Play a short stretch and stop, to show something off.</summary>
     public void Sample(double a, double b) { _scrub = false; Seek(Math.Max(0, a)); StopAt = Math.Min(b, P.Length); Play(); }
@@ -154,7 +155,7 @@ public sealed class EditEngine : IDisposable
     public void Step(int dir)
     {
         if (Playing) Pause(); if (_runs.Count == 0) return; _scrub = false;
-        int i = Math.Clamp(P.IndexAt(Position), 0, P.Clips.Count - 1); var c = P.Clips[i]; double f = 1 / c.Fps / c.Speed;
+        var c = RunAt(Position)!.C; if (c != _rest) c = P.Clips[Math.Max(0, P.IndexAt(Position))]; double f = 1 / c.Fps / c.Speed;
         Seek(Math.Clamp(Math.Round((Position + dir * f) / f) * f, 0, Math.Max(0, P.Length - f)));
     }
 
@@ -162,7 +163,7 @@ public sealed class EditEngine : IDisposable
     /// <summary>The moment under the playhead, ready to draw.</summary>
     public Scene Moment()
     {
-        var s = Scene.At(P, Position, P.Vertical, P.Clips.Count > 0 ? Exporter.Frame(P, 99999) : (1920, 1080)); int Deck(Layer? l) => l is null ? -1 : Act.Run is { } r && l.Clip >= r.First && l.Clip <= r.Last ? _a : Next.Run is { } n && l.Clip >= n.First && l.Clip <= n.Last ? 1 - _a : -1;
+        var s = Scene.At(P, Position, P.Vertical, Exporter.Frame(P, 99999)); int Deck(Layer? l) => l is null ? -1 : Act.Run is { } r && l.Clip >= r.First && l.Clip <= r.Last ? _a : Next.Run is { } n && l.Clip >= n.First && l.Clip <= n.Last ? 1 - _a : -1;
         s.DeckA = Deck(s.A); s.DeckB = Deck(s.B); s.Guide = _guide; s.Look = Look; return s;
     }
     void Publish()
@@ -183,7 +184,7 @@ public sealed class EditEngine : IDisposable
             {   // Waiting for the other side of a transition to be on its first frame.
                 _clockBase = Position; _clock.Restart(); if (n is null || !over) _stalled = false; else { PrepareNext(); if (Next.Ready && Act.Ready) { _stalled = false; _mixing = true; if (r.C.Freeze == 0) Act.M.Pause(false); if (n.C.Freeze == 0) Next.M.Pause(false); Next.Gain = -1; } }
             }
-            else if (r.C.Freeze > 0) { if (Act.Ready) Position = _clockBase + _clock.Elapsed.TotalSeconds; else { _clock.Restart(); _clockBase = Position; } }
+            else if (r.C.Freeze > 0) { if (Act.Ready && !Waiting()) Position = _clockBase + _clock.Elapsed.TotalSeconds; else { _clock.Restart(); _clockBase = Position; } }
             else if (!Act.Busy && Act.M.Loaded) Position = Math.Max(r.Start, r.Start + (Act.M.Time - r.C.In) / r.C.Speed);
 
             if (StopAt is { } stop && Position >= stop) { double p = Position; Pause(); _scrub = false; Seek(p); Publish(); return; }
@@ -196,7 +197,7 @@ public sealed class EditEngine : IDisposable
             }
             if (Position >= r.End - half || ended)
             {
-                if (n is null) { Position = P.Length; Pause(); }
+                if (n is null) { Position = Math.Min(r.End, P.Length); Pause(); }
                 else if (Next.Run == n && Next.Ready)
                 {
                     var old = Act; bool mixed = _mixing; _a = 1 - _a; _mixing = false; Position = mixed ? Math.Max(r.End, n.C.Freeze == 0 && Act.M.Loaded ? n.Start + (Act.M.Time - n.C.In) / n.C.Speed : r.End) : n.Start; _clockBase = Position; _clock.Restart(); Act.Gain = -1; Act.At = double.NaN; SetGain(Act, Position);
@@ -209,17 +210,23 @@ public sealed class EditEngine : IDisposable
         Publish(); TickAudio();
     }
 
+    long _wait;
+    /// <summary>With no video to keep time, the clock starts once the sound under the red line is loaded, so its first moment isn't cut off. Never for long.</summary>
+    bool Waiting()
+    {
+        if (_wait == 0) return false; if (Environment.TickCount64 < _wait && Sounds.Any(a => Position >= a.Start && Position < a.End - 0.01 && !(_aud.TryGetValue(a, out var v) && v.ready))) return true; _wait = 0; return false;
+    }
     void TickAudio()
     {
         bool check = Math.Abs(Position - _lastDrift) > 1; if (check) _lastDrift = Position;
-        bool moving = Playing && !_stalled && Act.Ready | !Act.M.Paused;
+        bool moving = Playing && !_stalled && _wait == 0 | Act.Run is { C.Freeze: 0 } && Act.Ready | !Act.M.Paused;
         foreach (var a in Sounds)
         {
             bool near = Position > a.Start - 4 && Position < a.End;
             if (!_aud.TryGetValue(a, out var v))
             {
                 if (!near) continue;
-                var m = new Mpv(IntPtr.Zero); v = (m, false); _aud[a] = v;
+                var m = new Mpv(IntPtr.Zero); if (_out is not null) m.Set("audio-device", _out); v = (m, false); _aud[a] = v;
                 m.Restarted += () => { if (_aud.TryGetValue(a, out var x)) _aud[a] = (x.m, true); };
                 m.Load(a.Path, a.In + Math.Max(0, Position - a.Start)); continue;
             }

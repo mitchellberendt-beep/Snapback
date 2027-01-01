@@ -21,9 +21,9 @@ public partial class MainWindow
     {
         if (t != "fx") _fxOne = null; if (t.Length == 0 && _tool.Length > 0 && Eng is not null) { Eng.Compare = false; Eng.Redraw(); } if (_tool == "crop" && t != "crop") CloseCrop(); if (_tool == "fx" && t != "fx") { _fx = null; if (t != "crop") CropBar.Visibility = Visibility.Collapsed; } if (t != "trans" && Line.Selected is TransSel) Line.Selected = null; _tool = t; foreach (var (k, b) in _toolBtn) b.IsChecked = k == t; if (t == "crop" && Eng?.CropTarget is null) OpenCrop(null); BuildProps(); Motion.In(Props, 12, 0, 150);
     }
-    void ToggleTool(string t) { if (_tool == t) { SetTool(""); return; } if (_p.Clips.Count == 0 && t != "trans") { Say("Add a clip to the timeline first."); SetTool(""); return; } _fxOne = null; if (t == "fx") _fxAll = Line.Selected is not Snapback.Clip; SetTool(t); }
+    void ToggleTool(string t) { if (_tool == t) { SetTool(""); return; } if (_p.Clips.Count == 0 && t != "trans") { Say(NoPicture); SetTool(""); return; } _fxOne = null; if (t == "fx") _fxAll = Line.Selected is not Snapback.Clip; SetTool(t); }
     /// <summary>The clip a tool should work on: the selected one, or the one under the red line.</summary>
-    Clip? Here => Line.Selected is Clip { Gap: false } c ? c : _p.Clips.Count > 0 && _p.Clips[Math.Max(0, _p.IndexAt(Eng?.Position ?? 0))] is { Gap: false } h ? h : null;
+    Clip? Here => Line.Selected is Clip { Gap: false } c ? c : _p.ClipAt(Eng?.Position ?? 0);
 
     // ------------------------------------------------------------ crop
     object? CropOf => Eng?.CropTarget; List<CropKey> CropKeys => CropOf is Clip c ? c.Crop : _p.Crop;

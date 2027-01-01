@@ -176,7 +176,7 @@ public partial class MainWindow : Window
         catch (Exception e) { Say(e.Message, true); return null; }
     }
     async void Quick(Kind k) { if (await ViewProject() is { } x) StartExport(x.p, new ExportOptions { Kind = k, Name = x.p.Name, Range = x.r, DiscordMB = S.DiscordMB }); }
-    async void ExportView() { if (await ViewProject() is { } x) { _v?.Pause(true); AskRender(x.p, x.r, "youtube"); } }
+    async void ExportView() { if (await ViewProject() is { } x) { _v?.Pause(true); AskRender(x.p, x.r, "custom"); } }
     void StartExport(Project p, ExportOptions o)
     {
         if (o.Preset == "both") { StartExport(p, ExportOptions.For("youtube", o.Name, o.Range)); StartExport(p, ExportOptions.For("tiktok", o.Name, o.Range)); return; }

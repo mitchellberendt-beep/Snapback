@@ -117,7 +117,22 @@ public sealed class Project
     public bool NoCrop { get; set; }
     public bool Edited { get; set; }
 
-    [JsonIgnore] public double Length { get { double t = 0; for (int i = 0; i < Clips.Count; i++) t += Clips[i].Length - (i > 0 ? Clips[i].Over : 0); return t; } }
+    /// <summary>Where the last clip ends. Added audio can go on past it.</summary>
+    [JsonIgnore] public double VideoLength { get { double t = 0; for (int i = 0; i < Clips.Count; i++) t += Clips[i].Length - (i > 0 ? Clips[i].Over : 0); return t; } }
+    /// <summary>The whole timeline: up to the end of the last clip or the last added audio, whichever is later. No clip is needed.</summary>
+    [JsonIgnore] public double Length { get { double t = VideoLength; foreach (var a in Audio) t = Math.Max(t, a.End); return t; } }
+    /// <summary>True where added audio goes on after the last clip, or there is no clip at all. The picture is black there.</summary>
+    public bool PastVideo(double t) => t >= VideoLength - 1e-6 && Length > VideoLength + 1e-3;
+    /// <summary>The clip with a picture at a time, or null in blank space and where only added audio plays.</summary>
+    public Clip? ClipAt(double t) => Clips.Count == 0 || PastVideo(t) || Clips[IndexAt(t)] is not { Gap: false } c ? null : c;
+    /// <summary>The added audio at a time. The one drawn on top if there are several.</summary>
+    public AudioClip? AudioAt(double t) => Audio.FindLast(a => t > a.Start + 0.02 && t < a.End - 0.02);
+    /// <summary>Cut a piece of added audio in two. Returns the later one.</summary>
+    public AudioClip Cut(AudioClip a, double t) { var b = a.Copy(); double cut = a.In + (t - a.Start); a.Out = cut; a.FadeOut = 0; b.In = cut; b.Start = t; b.FadeIn = 0; Audio.Add(b); return b; }
+    /// <summary>Blank space up to a time past the last clip, so a clip can be put there.</summary>
+    public void PadTo(double t, double fps = 60) { double by = t - VideoLength; if (by > 0.5 / fps) Clips.Add(NewGap(by, fps)); }
+    /// <summary>Real blank space under added audio that goes on after the last clip, so a render gives black there.</summary>
+    public void FillEnd() => PadTo(Length, Clips.FindLast(c => !c.Gap)?.Fps ?? 60);
     /// <summary>True when there is nothing for the compositor to do, so a render can take the direct path.</summary>
     [JsonIgnore] public bool Plain => VideoOpacity > 0.999 && Crop.All(k => k.Box.IsFull) && Fx.All(f => !f.On) && Clips.All(c => c.Plain);
     public double StartOf(int i) { double t = 0; for (int k = 0; k < i; k++) t += Clips[k].Length; for (int k = 1; k <= i && k < Clips.Count; k++) t -= Clips[k].Over; return t; }
@@ -143,7 +158,7 @@ public sealed class Project
     /// <summary>Split the video at a time. Returns the index of the piece that starts there.</summary>
     public int SplitAt(double t)
     {
-        if (Clips.Count == 0) return 0; if (t <= 0) return 0; if (t >= Length - 1e-6) return Clips.Count;
+        if (Clips.Count == 0) return 0; if (t <= 0) return 0; if (t >= VideoLength - 1e-6) return Clips.Count;
         int i = IndexAt(t); var c = Clips[i]; double local = t - StartOf(i); double min = 0.5 / c.Fps;
         if (i + 1 < Clips.Count && Clips[i + 1] is { Over: > 0 } n && t > StartOf(i + 1) - 1e-6)
         {   // Cutting inside a transition turns it into a plain cut at that point.
@@ -163,8 +178,10 @@ public sealed class Project
     /// <summary>Take a clip off the timeline. What follows closes up, along with any crop keys laid over it.</summary>
     public void Remove(Clip c)
     {
-        int i = Clips.IndexOf(c); if (i < 0) return; double before = Length, at = StartOf(i); if (i + 1 < Clips.Count) Clips[i + 1].Over = 0; Clips.RemoveAt(i); Ripple(at, Length - before);
+        int i = Clips.IndexOf(c); if (i < 0) return; double before = VideoLength, at = StartOf(i); if (i + 1 < Clips.Count) Clips[i + 1].Over = 0; Clips.RemoveAt(i); Closed(i, at, VideoLength - before);
     }
+    /// <summary>After clips were taken out before index i. If none follow but added audio does, nothing moved, so markers and keys stay too.</summary>
+    void Closed(int i, double at, double by) { if (i < Clips.Count || Length <= at + 0.01) Ripple(at, by); }
     /// <summary>Keep keys laid over the whole video in step when time is removed (or added) at a point.</summary>
     public void Ripple(double at, double by)
     {
@@ -235,10 +252,16 @@ public sealed class Project
         foreach (var l in Clips.Select(c => c.Crop).Append(Crop)) l.Sort((x, y) => x.T.CompareTo(y.T)); foreach (var f in Clips.SelectMany(c => c.Fx).Concat(Fx)) f.Keys.Sort((x, y) => x.T.CompareTo(y.T));
     }
     /// <summary>Where picture or added sound first begins. Exports start here rather than on a black screen.</summary>
-    [JsonIgnore] public double ContentStart => Clips.Count > 0 && Clips[0].Gap ? Audio.Select(a => a.Start).Append(Clips[0].Freeze).Min() : 0;
+    [JsonIgnore] public double ContentStart => Clips.Count == 0 ? Audio.Select(a => a.Start).DefaultIfEmpty().Min() : Clips[0].Gap ? Audio.Select(a => a.Start).Append(Clips[0].Freeze).Min() : 0;
 
     /// <summary>Remove a stretch of time and close the gap.</summary>
-    public void CutOut(double a, double b) { int i = SplitAt(a), j = SplitAt(b); if (j <= i) return; double was = Length; if (j < Clips.Count) Clips[j].Over = 0; Clips.RemoveRange(i, j - i); Ripple(a, Length - was); }
+    public void CutOut(double a, double b) { int i = SplitAt(a), j = SplitAt(b); if (j <= i) return; double was = VideoLength; if (j < Clips.Count) Clips[j].Over = 0; Clips.RemoveRange(i, j - i); Closed(i, a, VideoLength - was); }
+    /// <summary>Remove the added audio between two times. With close, and no clip further on to stay in step with, what follows moves up.</summary>
+    public void CutAudio(double a, double b, bool close)
+    {
+        foreach (var t in new[] { a, b }) foreach (var x in Audio.ToList()) if (t > x.Start + 0.01 && t < x.End - 0.01) Cut(x, t);
+        Audio.RemoveAll(x => Math.Min(x.End, b) - Math.Max(x.Start, a) > 0.5 * x.Length && x.Start > a - 0.02 && x.End < b + 0.02); if (!close || VideoLength > a + 0.01) return; foreach (var x in Audio) if (x.Start >= b - 0.02) x.Start = Math.Max(0, x.Start - (b - a)); Ripple(a, a - b);
+    }
 
     /// <summary>A copy containing only what lies between two times (for exporting a selection).</summary>
     public Project Slice(double a, double b)

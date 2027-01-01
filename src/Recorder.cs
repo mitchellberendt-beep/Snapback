@@ -34,15 +34,15 @@ public sealed class Recorder
     }
     void Run()
     {
-        FileStream? f = null; IAudioClient? c = null; bool began = false;
+        FileStream? f = null; IAudioClient? c = null; bool began = false; object? en = null, dev = null, got0 = null;
         try
         {
             if (Fake == "none") Ok(unchecked((int)0x80070490)); if (Fake == "blocked") Ok(unchecked((int)0x80070005)); if (Fake == "busy") Ok(unchecked((int)0x8889000A)); if (Denied()) throw new Bad(Trouble.Blocked);
-            var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); IMMDevice d;
+            var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); en = e; IMMDevice d;
             if (_id.Length == 0) Ok(e.GetDefaultAudioEndpoint(1, 0, out d), Trouble.NoMic); else { if (e.GetDevice(_id, out d) < 0 || d.GetState(out int st) < 0 || st != 1) throw new Bad(Trouble.Missing); }
-            var iid = typeof(IAudioClient).GUID; Ok(d.Activate(ref iid, 23, 0, out var o)); c = (IAudioClient)o;
+            dev = d; var iid = typeof(IAudioClient).GUID; Ok(d.Activate(ref iid, 23, 0, out var o)); c = (IAudioClient)o;
             var w = new WaveFormat { Tag = 1, Channels = 2, Rate = Hz, Bytes = Hz * Frame, Align = Frame, Bits = 16 };
-            Ok(c.Initialize(0, unchecked((int)0x88000000), 10_000_000, 0, ref w, 0)); iid = typeof(IAudioCaptureClient).GUID; Ok(c.GetService(ref iid, out var s)); var cap = (IAudioCaptureClient)s;
+            Ok(c.Initialize(0, unchecked((int)0x88000000), 10_000_000, 0, ref w, 0)); iid = typeof(IAudioCaptureClient).GUID; Ok(c.GetService(ref iid, out var s)); got0 = s; var cap = (IAudioCaptureClient)s;
             if (_drop) return; Directory.CreateDirectory(Path.GetDirectoryName(File)!); f = new FileStream(File, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read, 1 << 16); Header(f, 0); Ok(c.Start()); var buf = new byte[1 << 16]; long heard = Environment.TickCount64, saved = heard;
             while (true)
             {
@@ -63,12 +63,14 @@ public sealed class Recorder
         catch (Exception e) { Log.Write("recording: " + e); Problem = Trouble.Other; }
         finally
         {
-            try { c?.Stop(); } catch { } if (c is not null) try { Marshal.FinalReleaseComObject(c); } catch { }
+            try { c?.Stop(); } catch { } Free(got0, c, dev, en);
             try { if (f is not null) { Header(f, _frames * Frame); f.Dispose(); } } catch (Exception e) { Log.Write("recording: " + e.Message); if (Problem == Trouble.None) Problem = Trouble.Disk; }
             if (f is not null && (_drop || !began)) try { System.IO.File.Delete(File); } catch { }
             _at = At.Ended;
         }
     }
+    /// <summary>Hand Windows its objects back on the thread that used them, instead of whenever memory is next cleaned up.</summary>
+    static void Free(params object?[] l) { foreach (var o in l) if (o is not null && Marshal.IsComObject(o)) try { Marshal.ReleaseComObject(o); } catch { } }
     /// <summary>A voice belongs in the middle, so a microphone that only fills one side is heard on both.</summary>
     void Take(Span<byte> raw)
     {
@@ -91,14 +93,15 @@ public sealed class Recorder
     public static List<(string id, string name)> Devices()
     {
         var l = new List<(string, string)>(); if (Fake == "none") return l;
-        try { var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); if (e.EnumAudioEndpoints(1, 1, out var c) < 0) return l; c.GetCount(out uint n); for (uint i = 0; i < n; i++) if (c.Item(i, out var d) >= 0 && d.GetId(out var id) >= 0) l.Add((id, Name(d))); } catch (Exception e) { Log.Write("microphones: " + e.Message); }
+        IMMDeviceEnumerator? e0 = null; IMMDeviceCollection? c0 = null;
+        try { var e = e0 = (IMMDeviceEnumerator)new MMDeviceEnumerator(); if (e.EnumAudioEndpoints(1, 1, out var c) < 0) return l; c0 = c; c.GetCount(out uint n); for (uint i = 0; i < n; i++) if (c.Item(i, out var d) >= 0) { if (d.GetId(out var id) >= 0) l.Add((id, Name(d))); Free(d); } } catch (Exception e) { Log.Write("microphones: " + e.Message); } finally { Free(c0, e0); }
         return l;
     }
-    public static string? Default() { try { var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); return Fake != "none" && e.GetDefaultAudioEndpoint(1, 0, out var d) >= 0 ? Name(d) : null; } catch { return null; } }
+    public static string? Default() { IMMDeviceEnumerator? e = null; IMMDevice? d = null; try { e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); return Fake != "none" && e.GetDefaultAudioEndpoint(1, 0, out d) >= 0 ? Name(d) : null; } catch { return null; } finally { Free(d, e); } }
     static string Name(IMMDevice d)
     {
         var k = new Key { Id = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), Pid = 14 }; if (d.OpenPropertyStore(0, out var s) < 0 || s.GetValue(ref k, out var v) < 0) return "Microphone";
-        try { return v.Type == 31 && Marshal.PtrToStringUni(v.A) is { Length: > 0 } n ? n : "Microphone"; } finally { PropVariantClear(ref v); }
+        try { return v.Type == 31 && Marshal.PtrToStringUni(v.A) is { Length: > 0 } n ? n : "Microphone"; } finally { PropVariantClear(ref v); Free(s); }
     }
     /// <summary>The switches under Privacy, Microphone in Windows Settings. Only read, never changed.</summary>
     static bool Denied()

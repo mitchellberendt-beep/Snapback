@@ -87,7 +87,7 @@ public partial class MainWindow
         if (_tour is not null) return; if (WindowState != WindowState.Maximized && (ActualWidth < 1120 || ActualHeight < 720) && ShowActivated) { Width = Math.Max(ActualWidth, 1180); Height = Math.Max(ActualHeight, 760); }
         if (_full) FullScreen(false); if (_mini) Mini(false); _files.EndPeek(); var l = new List<Step>(); bool all = part == "all"; if (all) l.AddRange(StepsStart()); if (all || part == "watch") l.AddRange(StepsWatch()); if (all || part == "edit") l.AddRange(StepsEdit()); if (all || part == "render") l.AddRange(StepsRender());
         l.Add(new("All set", all ? "That's the tour" : "That's it", "The Help tab has every instruction, and you can replay the tour or just one part of it there any time. If you only want to watch or only want to edit, Settings can switch the View or Edit tab off.", () => Where(TabHelp)));
-        _tour = new Tour(this, l); _tour.Ended += _ => { S.TourDue = false; S.Save(); _tour = null; bool was = _practice is not null; EndPractice(); if (all && was && !_leaving && _p.Clips.Count == 0) TabView.IsChecked = true; ApplyModes(); if (ShowActivated) { Activate(); Refocus(); } }; ApplyModes(); _tour.Show();
+        _tour = new Tour(this, l); _tour.Ended += _ => { S.TourDue = false; S.Save(); _tour = null; bool was = _practice is not null; EndPractice(); if (all && was && !_leaving && !Full) TabView.IsChecked = true; ApplyModes(); if (ShowActivated) { Activate(); Refocus(); } }; ApplyModes(); _tour.Show();
     }
     /// <summary>Practice happens on a clip that comes with Snapback, in a project of its own, so nothing real can be changed.</summary>
     void PracticeView()
@@ -142,13 +142,13 @@ public partial class MainWindow
             new("Editing", "Do something with it", "Cut it out, keep only it, make it slow motion, zoom in or fade it. It's all here, and on a right-click.", () => Where(PropPane), null, null, () => { PracticeEdit(); if (Line.Range is null && _practice is not null) Light((3, 6)); }),
             new("Editing", "Split and trim", "S cuts at the orange line. Drag the edge of a clip's picture to trim it. Delete removes a piece and closes the gap. Ctrl+Z undoes anything.", () => Where(LineBox), "Try it: press S", () => _p.Clips.Count != n, () => { PracticeEdit(); Light(null); n = _p.Clips.Count; if (Eng is { } g && _p.Length > 4) { double t = _p.Length / 2; g.Seek(t); Line.SetPosition(t, true); } if (ShowActivated) { Activate(); Refocus(); } }),
             new("Editing", "Import music and sounds", "Import opens a normal Windows file window, so you can get to any folder or drive. Music and sounds land at the orange line, and videos go after your last clip. Rest the mouse on it for sounds you used before.", () => Where(_tb["Import"]), null, null, PracticeEdit),
-            new("Editing", "Record your voice", "Click the microphone, or press R, and talk while the video plays. It starts at the orange line and turns red while it records. Click it again to stop, and your voice is on the timeline like any other sound. Right-click it to choose the microphone.", () => Where(_tb["Mic"]), null, null, PracticeEdit),
+            new("Editing", "Record your voice", "Click the microphone, or press R, and talk. It works with or without a video. It starts at the orange line and turns red while it records. Click it again to stop, and your voice is on the timeline like any other sound. Right-click it to choose the microphone.", () => Where(_tb["Mic"]), null, null, PracticeEdit),
             new("Editing", "Crop, transitions and effects", "Click one and everything shows live as you change it.", () => Where(EditTools), null, null, PracticeEdit)
         ];
     }
     List<Step> StepsRender() =>
     [
-        new("Sharing", "Turn it into a video", "YouTube keeps the full size. TikTok makes it tall. Copy for Discord makes a version small enough to paste straight into a chat.", () => Where(RenderPane), null, null, PracticeEdit),
+        new("Sharing", "Turn it into a video", "The logos make a video for YouTube or TikTok. MP3 and WAV save only the sound. Copy for Discord makes a version small enough to paste into a chat. Custom render lets you choose everything.", () => Where(RenderPane), null, null, PracticeEdit),
         new("Sharing", "Watch the progress", "The Render Queue shows what is rendering, how long is left, and everything you rendered before.", () => Where(TabQueue), null, null, PracticeEdit),
         new("Sharing", "Find finished videos", "They're under Rendered Projects, apart from your clips. Your originals are never changed.", () => { var r = Where(FileSlot, 46); return r; }, null, null, () => { PracticeEdit(); if (FileSlot.IsVisible && _pinned == false) Fly(true); })
     ];

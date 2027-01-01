@@ -1,3 +1,4 @@
-Record your voice in the Edit tab: click the microphone or press R
-Show only the View tab or only the Edit tab
-Help now shows how to record voice, game and chat on separate tracks in OBS
+The Edit tab works without a video: import sounds or record your voice, then play, cut and render them
+Render as WAV as well as MP3
+A new Render section, with Custom render for your own shape, size, quality and file type
+Known problem: Snapback may rarely close while you quickly record and undo. Carry on with your last edit brings your edit back

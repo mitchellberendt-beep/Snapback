@@ -191,7 +191,7 @@ public sealed class Scene
     {
         var s = new Scene { W = size.w, H = size.h, Time = t, Vertical = vertical, Fill = p.VFill, VY = p.VY, Blur = p.VBlur, BlurAmount = p.VBlurAmount, Over = p.NoCrop ? CropBox.Full : CropKey.At(p.Crop, t), Fx = p.NoFx ? [] : V(p.Fx, t) }; if (p.Clips.Count == 0) return s;
         double start = 0; int i = 0; for (; i < p.Clips.Count; i++) { if (i > 0) start += p.Clips[i - 1].Length - p.Clips[i].Over; if (t < start + p.Clips[i].Length - 1e-6) break; }
-        if (i >= p.Clips.Count) { i = p.Clips.Count - 1; }
+        if (i >= p.Clips.Count) { if (p.PastVideo(t)) return s; i = p.Clips.Count - 1; }
         var a = p.Clips[i]; s.A = Lay(p, i, Math.Clamp(t - start, 0, a.Length));
         if (i + 1 < p.Clips.Count && p.Clips[i + 1] is { Over: > 0 } b)
         {
