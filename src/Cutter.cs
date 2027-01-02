@@ -40,14 +40,19 @@ public static class Cutter
         foreach (var p in keep)
         {
             bool last = p.Out >= dur - frame * 1.5; long a = p.In <= frame / 2 ? shown[0].Pts : First(shown, (p.In - frame / 2) / v.Tb), b = last ? end : First(shown, (p.Out - frame / 2) / v.Tb, end);
-            if (way == Way.Nearest) { a = p.In <= frame / 2 ? a : Keys(order).Select(i => order[i].Pts).Append(shown[0].Pts).Where(x => x < b).OrderBy(x => Math.Abs(x - a)).First(); b = last ? b : Safe(order, end).Select(s => s.pts).Where(x => x > a).Append(end).OrderBy(x => Math.Abs(x - b)).First(); }
+            if (way == Way.Nearest) { a = p.In <= frame / 2 ? a : Keys(order).Select(i => order[i].Pts).Append(shown[0].Pts).Where(x => x < b).OrderBy(x => Math.Abs(x - a)).First(); b = last ? b : mixed && keep.Any(x => x != p && Math.Abs(x.In - p.Out) < frame / 2) ? Keys(order).Select(i => order[i].Pts).Where(x => x > a).Append(end).OrderBy(x => Math.Abs(x - b)).First() : Safe(order, end).Select(s => s.pts).Where(x => x > a).Append(end).OrderBy(x => Math.Abs(x - b)).First(); }
             if (b <= a) continue; double len = (b - a) * v.Tb; piecesAt.Add(at); kept.Add(new(a * v.Tb, b * v.Tb)); void Add(Seg s) { if (segs.Count > 0) joins.Add(s.At); segs.Add(s); }
             if (way == Way.Remake) { Add(new(false, a, b, 0, 0, at)); at += len; continue; }
             int ki = Keys(order).Where(i => order[i].Pts >= a).DefaultIfEmpty(-1).First(); if (ki < 0 || order[ki].Pts >= b) { if (way == Way.Exact && len > 5) throw new CutProblem("This clip has very few places where the video can start, so an exact cut would mean remaking a long stretch of it."); Add(new(false, a, b, 0, 0, at)); at += len; continue; }
             var k = order[ki]; var stop = last ? (pts: end, dts: long.MaxValue) : Safe(order, end).Where(s => s.pts <= b && s.dts > k.Dts).DefaultIfEmpty((pts: -1, dts: 0)).MaxBy(s => s.pts); if (stop.pts < 0) { Add(new(false, a, b, 0, 0, at)); at += len; continue; }
             if (k.Pts > a) Add(new(false, a, k.Pts, 0, 0, at)); Add(new(true, k.Pts, stop.pts, k.Dts, stop.dts, at + (k.Pts - a) * v.Tb)); if (stop.pts < b) Add(new(false, stop.pts, b, 0, 0, at + (stop.pts - a) * v.Tb)); at += len;
         }
-        if (segs.Count == 0) throw new InvalidOperationException("There is nothing left to keep."); double total = at; bool plain = !mixed && segs.All(s => s.Copy); if (dry) return new(total, 0, 0, joins, kept);
+        if (segs.Count == 0) throw new InvalidOperationException("There is nothing left to keep."); double total = at;
+        if (way == Way.Nearest)
+        {   // Moved cuts must not repeat a part of the clip, lose a piece, or leave out a part between two pieces that touch.
+            var was = keep.OrderBy(p => p.In).ToList(); var now = kept.OrderBy(p => p.In).ToList(); bool bad = mixed && was.Count != now.Count; for (int i = 1; i < now.Count; i++) { double gap = now[i].In - now[i - 1].Out; if (gap < -frame / 2 || mixed && !bad && was[i].In - was[i - 1].Out < frame / 2 && gap > frame / 2) bad = true; }
+            if (bad) throw new NotSupportedException("This clip has too few places where the video can start to move the cuts there.");
+        } bool plain = !mixed && segs.All(s => s.Copy); if (dry) return new(total, 0, 0, joins, kept);
 
         // ---- sound: whole packets, laid end to end, so nothing is made again and a track is never more than half a packet from its place
         var args = new List<string> { "-hide_banner", "-v", "error", "-nostdin", "-y", "-copyts" }; if (!plain) { args.Remove("-nostdin"); args.AddRange(["-f", "mpegts", "-i", "pipe:0"]); } args.AddRange(["-i", src]); int f = plain ? 0 : 1; args.AddRange(["-map", plain ? $"0:{v.Index}" : "0:v:0"]); foreach (var s in sound) args.AddRange(["-map", $"{f}:{s.Index}"]);
