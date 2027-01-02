@@ -17,7 +17,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         Watch.Start(); try { _ = TF_CreateThreadMgr(out _text); } catch (Exception x) { Log.Write("text input: " + x.Message); }
-        Theme.Start(Settings.Current); base.OnStartup(e); Theme.Mode();
+        PlayKey.Start(); Theme.Start(Settings.Current); base.OnStartup(e); Theme.Mode();
         DispatcherUnhandledException += (_, x) => { Log.Write("error: " + x.Exception); x.Handled = true; (MainWindow as MainWindow)?.Say("Something went wrong: " + x.Exception.Message, true); };
         TaskScheduler.UnobservedTaskException += (_, x) => { Log.Write("task: " + x.Exception); x.SetObserved(); };
         _mx = new Mutex(true, Name, out bool first);

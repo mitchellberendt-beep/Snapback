@@ -10,7 +10,7 @@ namespace Snapback;
 public sealed record TransSel(Clip B);
 
 /// <summary>The Vegas-style timeline: ruler, video lane, one lane per game audio track, and imported audio.</summary>
-public sealed class Timeline : FrameworkElement
+public sealed partial class Timeline : FrameworkElement
 {
     public const double RulerH = 26, VideoH = 68, MusicH = 42, HeadH = 20;
     /// <summary>The lane for whatever is laid over the whole video. Only there when it is needed.</summary>
@@ -24,7 +24,7 @@ public sealed class Timeline : FrameworkElement
     public bool HasRow(int i) => i >= 0 && i < _has.Length && _has[i]; public double LaneH(int i) => Slim || !HasRow(i) ? 0 : Wave(i) ? 40 : 22; double LaneY(int i) { double y = 0; for (int k = 0; k < i; k++) y += LaneH(k); return y; }
     /// <summary>Whether a track shows its waveform.</summary>
     public Func<int, bool> Wave = i => i == 0; public int Lanes;
-    public Project P = new(); public object? Selected; public double Pps = 40, Scroll, Position; public (double a, double b)? Range; public ScrollBar? Bar;
+    public Project P = new(); public double Pps = 40, Scroll, Position; public (double a, double b)? Range; public ScrollBar? Bar;
 
     public event Action<double, bool>? Scrub; public event Action? SelectionChanged, Changing, Committed, RangeChanged; public event Action<object?, double>? Menu; public event Action<string[], double, bool>? Dropped;
     /// <summary>While an edge is dragged, the timeline time worth showing in the preview.</summary>
@@ -111,7 +111,7 @@ public sealed class Timeline : FrameworkElement
         if (P.Clips.Count == 0) d.DrawText(Tx(P.Audio.Count > 0 ? "No video here, so the picture is black. Drag a clip here to add one" : "Drag clips here from the file list, or from File Explorer", 13, Dim, Hint), new Point(18, Top + 20));
         if (!Slim && P.Audio.Count == 0 && Take is null) d.DrawText(Tx("Drop music or sound effects here, click Import, or record your voice", 12, Dim, Hint), new Point(18, MusicY + 12));
 
-        for (int i = 0; i < P.Clips.Count; i++) { var r = RC(i); if (r.Right < 0 || r.Left > W) continue; if (_m == M.Move && _insert >= 0 && P.Clips[i] == _c) d.PushOpacity(0.45); else d.PushOpacity(1); DrawClip(d, P.Clips[i], r, W); d.Pop(); }
+        for (int i = 0; i < P.Clips.Count; i++) { var r = RC(i); if (r.Right < 0 || r.Left > W) continue; if (_insert >= 0 && (_grp ? _many.Contains(P.Clips[i]) : _m == M.Move && P.Clips[i] == _c)) d.PushOpacity(0.45); else d.PushOpacity(1); DrawClip(d, P.Clips[i], r, W); d.Pop(); }
         for (int i = 1; i < P.Clips.Count; i++) if (P.Clips[i].Over > 0 && _insert < 0) DrawTrans(d, i, W);
         if (OverH > 0) DrawOver(d, W);
         foreach (var a in P.Audio) { var r = RA(a); if (r.Right < 0 || r.Left > W) continue; DrawAudio(d, a, r, W); }
@@ -124,7 +124,7 @@ public sealed class Timeline : FrameworkElement
         if (Range is { } g) { double a = X(g.a), b = X(g.b); d.DrawRectangle(SelFill, null, new Rect(a, 0, Math.Max(0, b - a), H)); d.DrawRectangle(Amber, null, new Rect(a, 0, Math.Max(0, b - a), 4)); foreach (var x in new[] { a, b }) { d.DrawRectangle(Amber, null, new Rect(x - 0.75, 0, 1.5, H)); d.DrawRoundedRectangle(Amber, null, new Rect(x - 4, 0, 8, RulerH), 2.5, 2.5); d.DrawRectangle(Brushes.Black, null, new Rect(x - 0.5, 16, 1, 7)); }
             var n = Tx(Ui.Time(g.b - g.a, true), 11, Brushes.Black, Bold); double w = n.Width + 14; if (b - a > w + 14) { double c = Math.Clamp((Math.Max(a, 0) + Math.Min(b, W)) / 2, a + w / 2 + 6, b - w / 2 - 6); d.DrawRoundedRectangle(Amber, null, new Rect(c - w / 2, 4, w, 18), 5, 5); d.DrawText(n, new Point(c - w / 2 + 7, 13 - n.Height / 2)); } }
         if (_dropX >= 0 && !_dropAudio && _drop.Count > 0) DrawDrop(d); else if (_insert >= 0) { double x = X(P.StartOf(_insert)); d.DrawLine(Ins, new Point(x, Top), new Point(x, MusicY)); }
-        if (_snapX >= 0) d.DrawLine(Snap, new Point(X(_snapX), 0), new Point(X(_snapX), H)); DrawStretch(d);
+        if (_snapX >= 0) d.DrawLine(Snap, new Point(X(_snapX), 0), new Point(X(_snapX), H)); DrawStretch(d); DrawCount(d, W);
         if (_dropX >= 0) { if (_dropAudio) DrawDrop(d); else if (_drop.Count == 0 && _insert < 0) d.DrawRectangle(DropB, null, new Rect(_dropX, Top, 160, VideoH)); }
     }
 
@@ -167,7 +167,7 @@ public sealed class Timeline : FrameworkElement
         }
         if (!Slim) DrawFades(d, new Rect(r.Left, r.Top + VideoH, r.Width, LaneY(Lanes)), c.FadeIn, c.FadeOut, new Point(0, r.Top + VideoH));
         d.DrawLine(Edge, new Point(r.Right, r.Top), new Point(r.Right, r.Bottom));
-        if (Selected == c) d.DrawRoundedRectangle(null, SelPen, new Rect(r.Left + 1, r.Top + 1, Math.Max(1, r.Width - 2), r.Height - 2), 3, 3);
+        if (IsPicked(c)) DrawPick(d, r);
     }
     static readonly Brush BtnB = Ui.Fix("#50FFFFFF"), BtnOn = Ui.Fix("#E0A458"), BtnHot = Ui.Fix("#4FB3D9"), Ink = Ui.Fix("#0A1128"), TransB = Ui.Fix("#C0101A3C"), OverB = Ui.Fix("#4B3A9A"), OverT = Ui.Fix("#33286E"); static readonly Pen TransPen = Pn("#8FB4FF", 1.6), DiaPen = Pn("#0A1128", 1);
     static (Rect crop, Rect fx) Btns(Rect r, double ovR) { double x = r.Right - ovR - 4; return (new Rect(x - 45, r.Top + 2.5, 21, 15), new Rect(x - 21, r.Top + 2.5, 21, 15)); }
@@ -200,7 +200,7 @@ public sealed class Timeline : FrameworkElement
         var box = new Rect(r.Left + 0.5, r.Top + 1, Math.Max(1, r.Width - 1), r.Height - 2); d.DrawRoundedRectangle(Mus, null, box, 3, 3); double l = Math.Max(r.Left, -4), rt = Math.Min(r.Right, W + 4);
         if (WaveOf(a.Path, 1) is { } w) DrawWave(d, w, 0, new Rect(box.X, box.Y + 14, box.Width, box.Height - 14), l, rt, x => a.In + (x - r.Left) / Pps, WaveMus, a.Volume, x => Fade.At((x - r.Left) / Pps, a.Length, a.FadeIn, a.FadeOut));
         double tx = Math.Max(r.Left, 0) + 6, room = r.Right - tx - 6; if (room > 24) d.DrawText(Tx((Math.Abs(a.Volume - 1) > 0.01 ? $"Vol {a.Volume * 100:0}% · " : "") + Caps.Up(System.IO.Path.GetFileNameWithoutExtension(a.Path)), 10.5, White, Bold, room), new Point(tx, r.Top + 1));
-        DrawFades(d, r, a.FadeIn, a.FadeOut, new Point(0, r.Top)); if (Selected == a) d.DrawRoundedRectangle(null, SelPen, new Rect(r.Left + 1, r.Top + 1, Math.Max(1, r.Width - 2), r.Height - 2), 3, 3);
+        DrawFades(d, r, a.FadeIn, a.FadeOut, new Point(0, r.Top)); if (IsPicked(a)) DrawPick(d, r);
     }
     void DrawFades(DrawingContext d, Rect r, double fi, double fo, Point _, bool dotL = true, bool dotR = true)
     {
@@ -236,7 +236,7 @@ public sealed class Timeline : FrameworkElement
     /// <summary>The indicator comes first: on it, a drag scrubs. A highlight end hidden under it is still there, on the lower half of the ruler.</summary>
     (object? o, M m) Hit(Point p)
     {
-        var h = Under(p); if (P.Length <= 0 || FakeShift || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) return h; double off = Math.Abs(X(Position) - p.X);
+        var h = Under(p); if (P.Length <= 0 || Shifted || Ctrl && p.Y >= Top) return h; double off = Math.Abs(X(Position) - p.X);
         if (p.Y < RulerH) return off <= 8 && !(h.m == M.Range && p.Y >= 16) ? (null, M.Scrub) : h; return off <= 4 && (h.m is M.Pick or M.Move or M.AMove or M.OBar || h.m == M.None && h.o is null) ? (null, M.Scrub) : h;
     }
     double _grab; bool _hot; void Hot(bool on) { if (on == _hot) return; _hot = on; _head.InvalidateVisual(); }
@@ -282,21 +282,21 @@ public sealed class Timeline : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { CaptureMouse(); Down(e.GetPosition(this)); }
     public void Down(Point p)
     {
-        _down = p; _moved = false; _scroll0 = Scroll; _start0 = Position; var (o, m) = Hit(p); _m = m;
-        if (m == M.Range) { _rangeFrom = (double)o!; return; } if ((FakeShift || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) && (m is M.Scrub or M.Pick or M.Move or M.AMove)) { _m = M.Pick; return; }
+        _down = p; _moved = false; _scroll0 = Scroll; _start0 = Position; var (o, m) = Hit(p); _m = m; _grp = _gOn = false; (_hitRange, _hitAdd) = (Shifted, Ctrl); _hit = Shifted || Ctrl ? PieceAt(p) : null;
+        if (m == M.Range) { _rangeFrom = (double)o!; return; } if (Shifted && (m is M.Scrub or M.Pick or M.Move or M.AMove) || _hit is not null && (m is M.Crop or M.Fx or M.None) || Ctrl && p.Y >= Top && (o is null or Clip { Gap: true })) { _m = M.Pick; return; }
         if (m == M.Scrub) { _grab = Position - T(p.X); Hot(true); return; } if (m == M.Pick && p.Y < RulerH) { Scrub?.Invoke(Math.Clamp(T(p.X), 0, P.Length), true); return; }
         if (m == M.Mark) { _mk = (Marker)o!; Selected = o; SelectionChanged?.Invoke(); Scrub?.Invoke(Math.Min(_mk.T, P.Length), true); InvalidateVisual(); return; }
         if (m == M.OKey) { _k = (Pin)o!; _k0 = _k.T; Selected = o; Scrub?.Invoke(Math.Clamp(_k.T, 0, P.Length), true); OverTool?.Invoke(_k is FxKey ? "fx" : "crop", _k); InvalidateVisual(); return; }
         if (m == M.OBar) { _m = M.None; Scrub?.Invoke(Math.Min(T(p.X), P.Length), true); OverTool?.Invoke(o is Fx ? "fx" : "crop", o as Fx); return; }
         if (m is M.Crop or M.Fx) { _m = M.None; Selected = o; SelectionChanged?.Invoke(); ClipTool?.Invoke((Clip)o!, m == M.Crop ? "crop" : "fx"); InvalidateVisual(); return; }
-        Selected = o; _c = o as Clip; _c0 = _c?.Copy(); _a = o as AudioClip; _a0 = _a?.Copy(); if (_c is not null) { _gl = P.GapBefore(_c); _gr = P.GapAfter(_c); _last = P.IsLast(_c); int ci = P.Clips.IndexOf(_c); _at0 = P.StartOf(ci); _pv = P.Clips.Take(ci).LastOrDefault(x => !x.Gap); _nx = P.Clips.Skip(ci + 1).FirstOrDefault(x => !x.Gap); _ov = _c.Over; _ovn = _nx?.Over ?? 0; } SelectionChanged?.Invoke();
-        if (m is M.None or M.Pick or M.Move or M.AMove) Scrub?.Invoke(Math.Min(T(p.X), P.Length), true);
+        bool keep = _hit is not null; if (!keep && Many && (m is M.Move or M.AMove) && IsPicked(o)) keep = _grp = true; if (!keep) Selected = o; _c = o as Clip; _c0 = _c?.Copy(); _a = o as AudioClip; _a0 = _a?.Copy(); if (_c is not null) { _gl = P.GapBefore(_c); _gr = P.GapAfter(_c); _last = P.IsLast(_c); int ci = P.Clips.IndexOf(_c); _at0 = P.StartOf(ci); _pv = P.Clips.Take(ci).LastOrDefault(x => !x.Gap); _nx = P.Clips.Skip(ci + 1).FirstOrDefault(x => !x.Gap); _ov = _c.Over; _ovn = _nx?.Over ?? 0; } if (!keep) SelectionChanged?.Invoke();
+        if (_hit is null && (m is M.None or M.Pick or M.Move or M.AMove)) Scrub?.Invoke(Math.Min(T(p.X), P.Length), true);
         InvalidateVisual();
     }
     /// <summary>True while a highlight is being dragged out.</summary>
     public bool Lighting => _m == M.Range; internal bool FakeShift; bool _byDrag;
     /// <summary>Highlight a stretch of time, or nothing.</summary>
-    public void Light((double a, double b)? r) { Range = r; _byDrag = true; InvalidateVisual(); RangeChanged?.Invoke(); }
+    public void Light((double a, double b)? r) { if (r is not null && Many) { Selected = null; SelectionChanged?.Invoke(); } Range = r; _byDrag = true; InvalidateVisual(); RangeChanged?.Invoke(); }
     /// <summary>A highlight set with the keys stays when something else is clicked, so the other end can still be found.</summary>
     public void Mark((double a, double b)? r) { Light(r); _byDrag = false; }
     /// <summary>For testing: act as if Ctrl is held.</summary>
@@ -318,7 +318,9 @@ public sealed class Timeline : FrameworkElement
     static readonly Pen WavePen = new(Ui.Fix("#FFC36B"), 1.6) { LineJoin = PenLineJoin.Round }, WaveBack = new(Ui.Fix("#B0000000"), 4) { LineJoin = PenLineJoin.Round }; static readonly Brush BadgeB = Ui.Fix("#E6141822");
     public void Drag(Point p)
     {
-        if (!_moved && Math.Abs(p.X - _down.X) < 3 && _m is not M.Range) return; if (_m == M.Pick) { if (Math.Abs(p.X - _down.X) < 5) return; Range = null; _rangeFrom = OnFrame(SnapTo(T(_down.X), null)); _m = M.Range; _byDrag = true; if (Selected is not null) { Selected = null; SelectionChanged?.Invoke(); } } _moved = true; double dt = (p.X - _down.X) / Pps; _snapX = -1; if (Slim && _m is M.L or M.R) { SlimEdge(dt); InvalidateVisual(); return; }
+        if (!_moved && Math.Abs(p.X - _down.X) < 3 && _m is not M.Range) return; if (_m == M.Pick) { if (Math.Abs(p.X - _down.X) < 5) return; Range = null; _rangeFrom = OnFrame(SnapTo(T(_down.X), null)); _m = M.Range; _byDrag = true; if (Selected is not null) { Selected = null; SelectionChanged?.Invoke(); } _hit = null; }
+        if (_hit is not null) { object? o = (object?)_c ?? _a; _hit = null; if (_m is M.Move or M.AMove && o is not null) { if (!_many.Contains(o)) Toggle(o); _grp = Many; } else { Selected = o; SelectionChanged?.Invoke(); } }
+        _moved = true; double dt = (p.X - _down.X) / Pps; _snapX = -1; if (_grp && (_m is M.Move or M.AMove)) { GroupMove(p, dt); InvalidateVisual(); return; } if (Slim && _m is M.L or M.R) { SlimEdge(dt); InvalidateVisual(); return; }
         switch (_m)
         {
             case M.Scrub: if (p.X > ActualWidth - 16) Scroll += p.X - ActualWidth + 16; else if (p.X < 16 && Scroll > 0) Scroll -= 16 - p.X; Sync(); Scrub?.Invoke(Math.Clamp(T(p.X) + _grab, 0, P.Length), false); InvalidateVisual(); return;
@@ -383,7 +385,8 @@ public sealed class Timeline : FrameworkElement
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { ReleaseMouseCapture(); Up(e.GetPosition(this)); }
     public void Up(Point p)
     {
-        var m = _m; _m = M.None; _snapX = -1;
+        var m = _m; _m = M.None; _snapX = -1; if (_hit is { } hit) { _hit = null; if (m != M.Range) { if (_hitRange) PickTo(hit, _hitAdd); else Toggle(hit); return; } }
+        if (_grp) { _grp = false; if (_moved) { if (GroupDrop()) { Refresh(); Committed?.Invoke(); } else InvalidateVisual(); return; } Selected = (object?)_c ?? _a; SelectionChanged?.Invoke(); }
         if (m == M.Scrub)
         {
             if (_moved) { Scrub?.Invoke(Math.Clamp(T(p.X) + _grab, 0, P.Length), true); return; }
@@ -396,16 +399,14 @@ public sealed class Timeline : FrameworkElement
         _insert = -1; if (_a is not null && _moved) { if (_a.FadeIn + _a.FadeOut > _a.Length) { _a.FadeIn = Math.Min(_a.FadeIn, _a.Length / 2); _a.FadeOut = Math.Min(_a.FadeOut, _a.Length / 2); } }
         if (_moved && m != M.None) { _wave = default; if (m is M.L or M.R or M.Stretch or M.StretchL) Position = Math.Min(_start0, P.Length); Refresh(); Committed?.Invoke(); } else InvalidateVisual();
     }
-    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) { var p = e.GetPosition(this); var (o, _) = Under(p); if (o is not null and not Fx and not Project) { Selected = o; SelectionChanged?.Invoke(); InvalidateVisual(); } Menu?.Invoke(p.Y >= RulerH && p.Y < Top ? o ?? P : o, T(p.X)); e.Handled = true; }
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) { var p = e.GetPosition(this); var (o, _) = Under(p); if (o is not null and not Fx and not Project && !(Many && _many.Contains(o))) { Selected = o; SelectionChanged?.Invoke(); InvalidateVisual(); } Menu?.Invoke(p.Y >= RulerH && p.Y < Top ? o ?? P : o, T(p.X)); e.Handled = true; }
     /// <summary>The clip whose fx button the mouse is on.</summary>
     public Clip? OnFx { get; private set; } public event Action<Clip?, Rect>? FxHover; protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); LightTrack(-1); if (_m == M.None) Hot(false); if (_wave.Item1 is not null) { _wave = default; InvalidateVisual(); } if (OnFx is null) return; OnFx = null; FxHover?.Invoke(null, default); }
     protected override void OnMouseWheel(MouseWheelEventArgs e)
-    {   // Like Vegas: the wheel zooms around the mouse, Shift + wheel scrolls.
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) Scroll -= e.Delta; else { ZoomAt(e.GetPosition(this).X, e.Delta); e.Handled = true; return; }
+    {   // The wheel zooms around the red line, Shift + wheel scrolls.
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) Scroll -= e.Delta; else { ZoomBy(Math.Pow(1.0018, e.Delta)); e.Handled = true; return; }
         Sync(); InvalidateVisual(); _head.InvalidateVisual(); e.Handled = true;
     }
-    /// <summary>Wider or tighter, keeping the moment under the mouse where it is.</summary>
-    public void ZoomAt(double x, double delta) { x = Math.Clamp(x, 0, Math.Max(0, ActualWidth)); double t = T(x); Pps = Math.Clamp(Pps * Math.Pow(1.0018, delta), 0.02, 2400); Scroll = t * Pps - x; Sync(); InvalidateVisual(); _head.InvalidateVisual(); }
 
     // ---------------------------------------------------------------- dropping files
     sealed record Coming(string Path, double Len, int W, int H); readonly List<Coming> _drop = []; string _dropKey = "";

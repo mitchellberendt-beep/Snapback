@@ -14,6 +14,7 @@ Snapback asks once if you want this. To do it later:
 
 ## Watching
 - **Recently captured**, above the list, has every clip Snapback recorded, newest first and grouped by day, wherever the files are now. **Clips** has your folders and **Rendered Projects** has your finished videos.
+- **Space** always plays or pauses, whatever you clicked last. It never presses a button; only while you type is it a space. To use the keyboard alone, **Tab** moves between buttons and **Enter** presses one.
 - Click a folder or clip in the list to open it. On the Edit tab, double-click a clip or drag it to add it to the timeline. Double-click a clip's name to rename it. Click the video to pause, double-click it for full screen.
 - The buttons under the video are the audio tracks. Every clip starts on Full Mix. Right-click one to rename it.
 - Only the audio tracks a clip really has are listed. To switch your voice, the game and chat separately, the clip has to be recorded that way: see **Separate voice, game and chat in OBS** below.
@@ -27,7 +28,7 @@ Snapback asks once if you want this. To do it later:
 
 ## Trim a clip for good
 1. Open the clip in **View** and click **Trim** under the video, or press **X**.
-2. Cut it like in Edit: **S** splits, **Delete** removes a piece, and you can drag the ends. **Ctrl+Z** undoes. Playing skips what you removed.
+2. Cut it like in Edit: **S** splits, **Delete** removes a piece, and you can drag the ends. **Ctrl+click** or **Shift+click** selects several pieces to delete at once. **Ctrl+Z** undoes. Playing skips what you removed.
 3. Click **Trim and replace**. The trimmed clip keeps the name, place, tag and star, and every sound track stays separate with its name. Or click **Save as new clip** to keep the original and get the trimmed part as its own clip beside it.
 
 - The video and sound are copied as they are. Only the few frames between a cut and the next place the video can start are made again, at very high quality.
@@ -39,12 +40,15 @@ Snapback asks once if you want this. To do it later:
 - Click **Edit** and the clip you were watching is already on the timeline.
 - You don't need a video to edit. Import music or sounds, or record your voice, on an empty timeline. Everything works the same, and the picture is black where there is no video.
 - **S** splits. Drag the edge of a clip's picture to trim; the trimmed part stays as blank space, so nothing else moves. **Delete** removes a piece and closes the gap. **Ctrl+Z** undoes.
+- **Ctrl+click** selects pieces one at a time; again takes one away. **Shift+click** selects everything from the last piece you clicked to this one, across tracks too. **Ctrl+A** selects everything. **Esc** or a plain click clears it.
+- With several selected, drag any of them to move them together, or use the panel on the right: delete, leave blank, duplicate, volume, fades, speed, opacity, zoom, effects and transitions. **Same crop** and **Same effects** copy from the clip you clicked last. **Delete**, **Shift+Delete**, **S**, **Ctrl+C**, **Ctrl+X** and **Ctrl+V** work on all of them, and one **Ctrl+Z** undoes it.
+- A clip's sound tracks belong to the clip, so clicking one of them selects the whole clip. Added audio is selected piece by piece.
 - To close blank space, click it and press **Delete**, or right-click for **Close all gaps**. You can also drag a clip along into it.
 - Blank space between clips exports as black and silent. So does any part where only added audio plays, such as a song that runs on after the last clip. Blank space at the very start is skipped, unless added audio plays there.
 - Drag the small dots at a clip's top corners to fade its sound in or out.
 - Hold **Ctrl** and drag either edge of a clip to change its speed, like in Vegas. Drag out to slow it down, in to speed it up. The other edge stays put.
 - Slowed sound gets lower and sped-up sound gets higher, in View and Edit. Frames are never blended (Disable resample). Both can be changed in **Settings**.
-- **Waveforms** chooses which tracks show one: the first (the default), all, or the ones you pick. Tap **L** twice to switch them on and off. The mouse wheel, with or without **Ctrl**, makes the timeline wider or tighter around the mouse. **Shift** + wheel scrolls.
+- **Waveforms** chooses which tracks show one: the first (the default), all, or the ones you pick. Tap **L** twice to switch them on and off. The mouse wheel, with or without **Ctrl**, makes the timeline wider or tighter around the red line, which always stays in view. **Shift** + wheel scrolls.
 - **Ctrl + mouse wheel** on the picture zooms in or out around the mouse, in View and in Edit. Drag to move around while zoomed in; a plain click still plays or pauses. **Reset view** shows beside the player buttons while it is zoomed, or press **Ctrl+0**. It only changes what you see, never the clip or a render.
 - **Import** (**Ctrl+I**) brings in music, soundboard clips, sound effects and videos. It opens a normal Windows file window, so you can get to any folder or drive and pick several files at once. It starts in Downloads; change that in **Settings**.
 - Imported music and sounds land at the red line. Videos go after your last clip.
@@ -66,7 +70,7 @@ Snapback asks once if you want this. To do it later:
 - Drag across the time ruler at the top, a clip's sound, or any empty space on the timeline. Hold **Shift** to highlight from anywhere, pictures included. Dragging a clip's picture still moves the clip.
 - To scrub, drag the red line or its handle. It lights up under the mouse. A plain click anywhere moves it there.
 - It catches on the edges of clips, transitions and markers. Hold **Alt** to stop that.
-- Drag the yellow ends to adjust it. **Esc** or a click outside clears it. **Ctrl+A** highlights everything. **I** and **O** set the start and end at the red line.
+- Drag the yellow ends to adjust it. **Esc** or a click outside clears it. Press **Ctrl+A** twice to highlight everything. **I** and **O** set the start and end at the red line.
 - The panel on the right, or a right-click on the highlight, has everything you can do with it: play or loop it, make it its own clip (**S**), remove it (**Delete**), leave blank space (**Shift+Delete**), keep only it, duplicate it, add a slow motion replay, volume, mute, fades, speed, zoom, crop and effects.
 - **Ctrl+C**, **Ctrl+X** and **Ctrl+V** copy, cut and paste at the red line, between open projects too.
 - **Quick render** starts right away with your saved settings. The **Render** section below it opens the render window, set to the highlighted part.

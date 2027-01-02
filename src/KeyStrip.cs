@@ -18,7 +18,8 @@ public sealed class KeyStrip : FrameworkElement
     public void Fit() { if (ActualWidth < 60 || To <= From) return; Pps = (ActualWidth - 28) / (To - From); Scroll = 0; InvalidateVisual(); }
     double Mid => 24 + (ActualHeight - 24) / 2;
     void Hold() { double most = Math.Max(0, (To - From) * Pps - ActualWidth + 28); Scroll = Math.Clamp(Scroll, 0, most); InvalidateVisual(); }
-    public void Zoom(double f, double? about = null) { double x = about ?? X(Position), t = T(x); Pps = Math.Clamp(Pps * f, Math.Max(0.01, (ActualWidth - 28) / Math.Max(0.01, To - From)), Fps * 60); Scroll = (t - From) * Pps + 14 - x; Hold(); }
+    /// <summary>Around the red line, which stays where it is, or comes to the middle if it was out of sight.</summary>
+    public void Zoom(double f) { double x = X(Position), t = Math.Clamp(Position, From, Math.Max(From, To)); if (x < 0 || x > ActualWidth) x = ActualWidth / 2; Pps = Math.Clamp(Pps * f, Math.Max(0.01, (ActualWidth - 28) / Math.Max(0.01, To - From)), Fps * 60); Scroll = (t - From) * Pps + 14 - x; Hold(); }
     public void Follow() { double x = X(Position); if (x < 10 || x > ActualWidth - 10) { Scroll = Math.Max(0, (Position - From) * Pps - ActualWidth * 0.3); Hold(); } }
     protected override void OnRenderSizeChanged(SizeChangedInfo i) { base.OnRenderSizeChanged(i); if (_w0 < 60 || Math.Abs(Pps - (_w0 - 28) / Math.Max(0.01, To - From)) < 0.01) Fit(); else Hold(); _w0 = ActualWidth; }
     static readonly Brush Bg = Ui.B("#1A202C"), Rul = Ui.B("#2B3445"), Row = Ui.B("#273041"), Dim = Ui.B("#B7C1D4"), Amber = Ui.B("#E0A458"), White = Ui.B("#FFFFFF"), Red = Ui.B("#F05B4F"), Seg = Ui.B("#5A48B8"); static readonly Pen Tick = P("#51607C", 1), Fine = P("#364258", 1), RedP = P("#F05B4F", 1.5), Line = P("#8FB4FF", 2); static Pen P(string c, double w) { var p = new Pen(Ui.B(c), w); if (p.CanFreeze) p.Freeze(); return p; }
@@ -45,5 +46,5 @@ public sealed class KeyStrip : FrameworkElement
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { ReleaseMouseCapture(); Up(e.GetPosition(this)); }
     public void Up(Point p) { if (_scrub) Scrub?.Invoke(Snap(T(p.X)), true); else if (_moved && _drag is not null) { _drop(k => k != _drag && Math.Abs(ToTime(k.T) - ToTime(_drag.T)) < 0.4 / Fps); Changed?.Invoke(); } _scrub = false; _drag = null; }
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) { if (Hit(e.GetPosition(this)) is { } k) { Selected = k; Picked?.Invoke(); InvalidateVisual(); Menu?.Invoke(k); } e.Handled = true; }
-    protected override void OnMouseWheel(MouseWheelEventArgs e) { if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) { Scroll -= e.Delta; Hold(); } else Zoom(Math.Pow(1.0022, e.Delta), e.GetPosition(this).X); e.Handled = true; }
+    protected override void OnMouseWheel(MouseWheelEventArgs e) { if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) { Scroll -= e.Delta; Hold(); } else Zoom(Math.Pow(1.0022, e.Delta)); e.Handled = true; }
 }

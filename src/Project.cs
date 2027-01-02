@@ -251,7 +251,14 @@ public sealed class Project
     }
     // ---- blank space ----
     [JsonIgnore] public bool HasGaps => Clips.Any(c => c.Gap);
-    static Clip NewGap(double len, double fps) => new() { Gap = true, Freeze = len, Fps = fps };
+    /// <summary>Leave a hole where a clip was. Nothing else moves.</summary>
+    public void Hole(Clip c) { int i = Clips.IndexOf(c); if (i < 0) return; double len = c.Length - c.Over; if (i + 1 < Clips.Count) { len -= Clips[i + 1].Over; Clips[i + 1].Over = 0; } Clips[i] = NewGap(Math.Max(1 / c.Fps, len), c.Fps); }
+    /// <summary>Take several clips off and close up. Returns where a moment ends up.</summary>
+    public double RemoveAll(IEnumerable<Clip> l, double pos)
+    {
+        foreach (var c in l.OrderByDescending(Clips.IndexOf).ToList()) { int i = Clips.IndexOf(c); if (i < 0) continue; double at = StartOf(i), was = VideoLength; bool end = i == Clips.Count - 1; Remove(c); if (pos > at && !(end && Length > at + 0.01)) pos = Math.Max(at, pos - (was - VideoLength)); } return pos;
+    }
+    internal static Clip NewGap(double len, double fps) => new() { Gap = true, Freeze = len, Fps = fps };
     public double GapBefore(Clip c) { int i = Clips.IndexOf(c); return i > 0 && Clips[i - 1].Gap ? Clips[i - 1].Freeze : 0; }
     public double GapAfter(Clip c) { int i = Clips.IndexOf(c); return i >= 0 && i + 1 < Clips.Count && Clips[i + 1].Gap ? Clips[i + 1].Freeze : 0; }
     public bool IsLast(Clip c) => Clips.FindLast(x => !x.Gap) == c;

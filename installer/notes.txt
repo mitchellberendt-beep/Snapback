@@ -4,3 +4,6 @@ Detected audio can be hidden once you're set up, and browsers and launchers are 
 Games Snapback knows show their icon in the layers, sound tracks and mixer
 Snapback asks once if you want it as your default video player
 The instant replay sign is red now, an open arrow ring beside the filled recording dot. Pick other colors for both in Settings
+Select several pieces on the timeline: Ctrl+click picks one at a time, Shift+click picks everything in between, on any track. Move, delete, copy or change them together, with one undo
+Zooming a timeline always stays on the orange line
+Space only plays and pauses. It never presses a button or switches tabs; Enter does that

@@ -36,7 +36,7 @@ public partial class MainWindow
         BtnZoomV.Click += (_, _) => _zv.Reset(); BtnZoomE.Click += (_, _) => _ze.Reset();
         // Where Windows sends the wheel to the active window instead of the one under the mouse, it arrives here.
         PreviewMouseWheel += (_, e) => { if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return; var h = Editing ? EditA : Video; var p = e.GetPosition(h); if (h.IsVisible && p.X >= 0 && p.Y >= 0 && p.X < h.ActualWidth && p.Y < h.ActualHeight) { double k = h.Pixels.w / Math.Max(1, h.ActualWidth); var z = Editing ? _ze : _zv; if (z.Ready()) z.Turn(new Point(p.X * k, p.Y * k), e.Delta); e.Handled = true; } };
-        LineBox.PreviewMouseWheel += (_, e) => { if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return; Line.ZoomAt(e.GetPosition(Line).X, e.Delta); e.Handled = true; };
+        LineBox.PreviewMouseWheel += (_, e) => { if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return; Line.ZoomBy(Math.Pow(1.0018, e.Delta)); e.Handled = true; };
     }
     static double Num(string? s) => double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
     /// <summary>The way back to the normal size shows only while the picture is zoomed.</summary>

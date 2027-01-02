@@ -62,7 +62,7 @@ You pick what is recorded: your whole screen, or only the game's window. Nothing
 Voice chat built into a game can't be split from the game's own sound. Discord and other separate apps can.
 
 ## Edit
-- **Cut:** split, trim and move pieces on a real timeline. Your original clips never change.
+- **Cut:** split, trim and move pieces on a real timeline. Ctrl+click or Shift+click to change several at once. Your original clips never change.
 - **Highlight a part:** drag across any part to loop it, cut it out, slow it down or render only that.
 - **Speed:** hold **Ctrl** and drag the edge of a clip, or add a slow motion replay.
 - **Fades and opacity:** drag the dots at a clip's corners.

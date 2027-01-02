@@ -44,7 +44,7 @@ public partial class MainWindow
         _trimBox = new Border { Child = s, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed }; var host = (Panel)Bar.Parent; host.Children.Insert(host.Children.IndexOf(Bar) + 1, _trimBox);
         _tl.Scrub += (t, done) => { if (!_trimBusy) TrimGo(t, done); }; _tl.Peek += t => { _peeked = true; TrimGo(t, false); _tl.SetPosition(Math.Min(_tl.Position, _tp!.Length), false); TrimSay(); };
         _tl.Committed += () => { TrimKeep(); if (_peeked) { _peeked = false; TrimGo(_tl.Position, true); } }; _tl.RangeChanged += TrimButtons; _tl.SelectionChanged += TrimButtons;
-        _tl.Menu += (_, t) => { if (_trimBusy || _tp is null) return; Ui.Popup([Ui.Item("\uE8C6", "Split at the red line", "S", TrimSplit), Ui.Item("\uE74D", "Delete this part", "Del", TrimDelete, _tl.Range is not null || _tl.Selected is not null), new Separator(), Ui.Item("\uE76B", "Trim start to the red line", "[", () => TrimSide(true)), Ui.Item("\uE76C", "Trim end to the red line", "]", () => TrimSide(false)), new Separator(), Ui.Item("\uE9A6", "Fit everything", null, () => _tl.Fit()), Ui.Item("\uE777", "Start over", null, TrimReset, _tp.Clips.Count > 1 || TrimChanged)]); };
+        _tl.Menu += (_, t) => { if (_trimBusy || _tp is null) return; Ui.Popup([Ui.Item("\uE8C6", "Split at the red line", "S", TrimSplit), Ui.Item("\uE74D", _tl.Many ? $"Delete {_tl.Count} parts" : "Delete this part", "Del", TrimDelete, _tl.Range is not null || _tl.Selected is not null), new Separator(), Ui.Item("\uE76B", "Trim start to the red line", "[", () => TrimSide(true)), Ui.Item("\uE76C", "Trim end to the red line", "]", () => TrimSide(false)), new Separator(), Ui.Item("\uE9A6", "Fit everything", null, () => _tl.Fit()), Ui.Item("\uE777", "Start over", null, TrimReset, _tp.Clips.Count > 1 || TrimChanged)]); };
     }
 
     // ---- opening and closing
@@ -87,7 +87,7 @@ public partial class MainWindow
     }
     void TrimDelete()
     {
-        if (_tp is null || _trimBusy) return; double src = _v!.Time; var was = _tp.Clips.Select(c => c.Copy()).ToList(); if (_tl.Range is { } r) _tp.CutOut(r.a, r.b); else if (_tl.Selected is Clip c) _tp.Remove(c); else { Say("Click the part to take out first, or drag across it."); return; }
+        if (_tp is null || _trimBusy) return; double src = _v!.Time; var was = _tp.Clips.Select(c => c.Copy()).ToList(); if (_tl.Range is { } r) _tp.CutOut(r.a, r.b); else if (_tl.PickedClips is { Count: > 0 } l) _tp.RemoveAll(l, 0); else { Say("Click the part to take out first, or drag across it."); return; }
         if (_tp.Clips.Count == 0) { _tp.Clips.AddRange(was); _tl.Selected = null; Say("One part has to stay. To remove the whole clip, close Trim and press Delete."); TrimKeep(); return; } _tl.Selected = null; _tl.Light(null); TrimKeep(); TrimGo(TrimAt(src), true);
     }
     /// <summary>Trim the part under the red line up to it, from one side.</summary>
@@ -101,7 +101,7 @@ public partial class MainWindow
     /// <summary>The same keys as on the Edit timeline.</summary>
     bool TrimKey(Key k, bool ctrl)
     {
-        bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift); if (_tp is null) return false; if (ctrl) { switch (k) { case Key.Z: TrimBack(shift ? _th.Redo() : _th.Undo()); return true; case Key.Y: TrimBack(_th.Redo()); return true; case Key.A: _tl.Mark((0, _tp.Length)); return true; } return false; }
+        bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift); if (_tp is null) return false; if (ctrl) { switch (k) { case Key.Z: TrimBack(shift ? _th.Redo() : _th.Undo()); return true; case Key.Y: TrimBack(_th.Redo()); return true; case Key.A: if (_tp.Clips.Count > 1 && !_tl.AllPicked) _tl.PickAll(); else _tl.Mark((0, _tp.Length)); return true; } return false; }
         switch (k)
         {
             case Key.S: TrimSplit(); return true; case Key.Delete or Key.Back: TrimDelete(); return true; case Key.OemOpenBrackets: TrimSide(true); return true; case Key.OemCloseBrackets: TrimSide(false); return true; case Key.I: TrimMark(true); return true; case Key.O: TrimMark(false); return true;
@@ -121,7 +121,7 @@ public partial class MainWindow
         _trimText = Ui.Text("", true, 12); _trimText.TextWrapping = TextWrapping.NoWrap; _trimText.TextTrimming = TextTrimming.CharacterEllipsis; _trimText.VerticalAlignment = VerticalAlignment.Center; _trimText.Margin = new Thickness(10, 0, 8, 0); _trimRow.Children.Add(_trimText); TrimButtons();
     }
     void TrimButtons() { if (_tp is null || _tDel is null || _trimBusy) return; _tDel.IsEnabled = _tl.Range is not null || _tl.Selected is not null; _tUndo!.IsEnabled = _th.CanUndo; _tRedo!.IsEnabled = _th.CanRedo; _tSave!.IsEnabled = _tNew!.IsEnabled = TrimChanged; TrimSay(); }
-    void TrimSay() { if (_tp is null || _trimBusy) return; int n = _info?.AudioTracks ?? _tp.Clips[0].Tracks; double all = _tp.Clips[0].SrcDuration; _trimText.Text = TrimChanged ? $"Keeps {Ui.Time(_tp.Length, true)} of {Ui.Time(all, true)}. " + (n > 1 ? $"All {n} sound tracks stay separate." : "The sound is copied as it is.") : "Drag the ends in, or split and delete what you don't want."; }
+    void TrimSay() { if (_tp is null || _trimBusy) return; int n = _info?.AudioTracks ?? _tp.Clips[0].Tracks; double all = _tp.Clips[0].SrcDuration; _trimText.Text = _tl.Many ? $"{_tl.Count} parts selected. Delete takes them out." : TrimChanged ? $"Keeps {Ui.Time(_tp.Length, true)} of {Ui.Time(all, true)}. " + (n > 1 ? $"All {n} sound tracks stay separate." : "The sound is copied as it is.") : "Drag the ends in, or split and delete what you don't want."; }
     /// <summary>Put a question or the progress in place of the buttons.</summary>
     void TrimAsk(string text, params (string t, Action a)[] opts)
     {
