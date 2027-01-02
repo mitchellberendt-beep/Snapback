@@ -13,7 +13,7 @@ public sealed class Meter : FrameworkElement
     /// <summary>Called about 30 times a second. It falls more slowly than it rises, so it can be read.</summary>
     public void Set(float level, long clip, bool off = false)
     {
-        long t = Win.Now; double dt = Math.Min(0.2, (t - _was) / 1e7); _was = t; _db = level <= 0.001f ? Low : Math.Clamp(20 * Math.Log10(level), Low, 0); double n = Math.Max(_db, _now - dt * 30), h = _hold; if (_db >= _hold) { h = _db; _holdAt = t; } else if (t - _holdAt > 15_000_000) h = Math.Max(n, _hold - dt * 24);
+        long t = Win.Now; double dt = Math.Min(0.2, (t - _was) / 1e7); _was = t; _db = level <= 0.001f ? Low : Math.Clamp(20 * Math.Log10(level), Low, 0); double n = _db > _now ? _now + (_db - _now) * (1 - Math.Exp(-dt / 0.035)) : Math.Max(_db, _now - dt * 30), h = _hold; if (_db >= _hold) { h = _db; _holdAt = t; } else if (t - _holdAt > 15_000_000) h = Math.Max(n, _hold - dt * 24);
         if (Math.Abs(n - _now) < 0.05 && Math.Abs(h - _hold) < 0.05 && clip == _clip && off == _off && !(_clip > 0 && t - _clip < 35_000_000)) return; _now = n; _hold = h; _clip = clip; _off = off; InvalidateVisual();
     }
     protected override void OnRender(DrawingContext d)

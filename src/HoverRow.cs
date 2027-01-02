@@ -24,7 +24,7 @@ public sealed class HoverRow
         p.IsVisibleChanged += (_, _) => { if (!p.IsVisible) At(null); };
     }
     /// <summary>Where the mouse is over the row, or null once it has left.</summary>
-    public void At(Point? m) { if (m is not null && !Settings.Current.Animations) return; _mouse = m; if (m is { } q) _anchor = q; if (!_run && (m is not null || _now.Any(v => v > 0))) { _run = true; _last = default; CompositionTarget.Rendering += Tick; } }
+    public void At(Point? m) { if (m is not null && !Settings.Current.Moves) return; _mouse = m; if (m is { } q) _anchor = q; if (!_run && (m is not null || _now.Any(v => v > 0))) { _run = true; _last = default; CompositionTarget.Rendering += Tick; } }
     /// <summary>Draw new children, such as rebuilt track buttons, where the old ones were.</summary>
     public void Refresh() { if (_now.Any(v => v > 0)) { _p.UpdateLayout(); Place(); } }
 
@@ -65,7 +65,7 @@ public sealed class HoverRow
     {
         void Go(object s, bool on)
         {
-            if (on && (!InView || !Settings.Current.Animations) || s is not ListBoxItem it) return;
+            if (on && (!InView || !Settings.Current.Moves) || s is not ListBoxItem it) return;
             if (!row) { Zoom(it, on ? 1.012 : 1, 0); Panel.SetZIndex(it, on ? 1 : 0); return; }
             if (Find(it) is not { } g || g.Children.Count < 2) return; Zoom((FrameworkElement)g.Children[0], on ? 1.02 : 1, 0); Zoom((FrameworkElement)g.Children[1], 1, on ? 1 : 0);
         }

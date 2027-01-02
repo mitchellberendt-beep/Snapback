@@ -12,12 +12,12 @@ public static class Motion
     public static DoubleAnimation To(double to, int ms = 150, double? from = null) => new() { To = to, From = from, Duration = TimeSpan.FromMilliseconds(ms), EasingFunction = Ease };
 
     /// <summary>Fade in with a slight bump: never more than a few pixels, whatever is asked for.</summary>
-    public static void In(FrameworkElement? e, double dx = 0, double dy = 0, int ms = 150)
+    public static void In(FrameworkElement? e, double dx = 0, double dy = 0, int ms = 180)
     {
-        if (e is null || !Settings.Current.Animations) return;
+        if (e is null || !Settings.Current.Moves) return;
         if (e.RenderTransform is not TranslateTransform t || t.IsFrozen) e.RenderTransform = t = new TranslateTransform();
         var fade = To(1, ms, 0); fade.FillBehavior = FillBehavior.Stop; e.BeginAnimation(UIElement.OpacityProperty, fade);
-        void Slide(DependencyProperty p, double from) { if (from == 0) return; from = Math.Clamp(from * 0.3, -3, 3); var a = To(0, ms, from); a.FillBehavior = FillBehavior.Stop; t.BeginAnimation(p, a); }
+        void Slide(DependencyProperty p, double from) { if (from == 0) return; from = Math.Clamp(from * 0.5, -7, 7); var a = To(0, ms, from); a.FillBehavior = FillBehavior.Stop; t.BeginAnimation(p, a); }
         Slide(TranslateTransform.XProperty, dx); Slide(TranslateTransform.YProperty, dy);
     }
 }

@@ -101,7 +101,7 @@ public sealed class GameRow : Border
     public void Glide(double by)
     {
         if (_sv is null) return; double at = _sv.HorizontalOffset, to = Math.Clamp((_moving ? _target : at) + by, 0, _sv.ScrollableWidth); if (Math.Abs(to - at) < 0.5) return; _target = to;
-        if (!Settings.Current.Animations) { _sv.ScrollToHorizontalOffset(to); return; }
+        if (!Settings.Current.Moves) { _sv.ScrollToHorizontalOffset(to); return; }
         _moving = true; var a = Motion.To(to, 170, at); a.Completed += (_, _) => { if (_target == to) _moving = false; }; BeginAnimation(OffProperty, a);
     }
     public double Offset => _sv?.HorizontalOffset ?? -1;

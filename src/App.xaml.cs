@@ -6,7 +6,7 @@ namespace Snapback;
 
 public partial class App : Application
 {
-    static readonly string Name = "Snapback-" + (Trial.On ? "trial" : Environment.GetEnvironmentVariable("SNAPBACK_DATA") is null ? "main" : "test");
+    static readonly string Name = "Snapback-" + (Trial.On ? "trial" + Environment.GetEnvironmentVariable("SNAPBACK_APART") : Environment.GetEnvironmentVariable("SNAPBACK_DATA") is null ? "main" : "test");
     Mutex? _mx;
     /// <summary>
     /// WPF asks Windows for its text input manager, and lets go of it again, for every single message. Twice in testing Windows handed back something
@@ -23,6 +23,7 @@ public partial class App : Application
         _mx = new Mutex(true, Name, out bool first);
         if (!first)
         {   // Already open: hand the clip to that window instead of starting a second player.
+            if (Trial.On && Older() is { } old) { MessageBox.Show($"An older copy of this trial is still running{(old ? "" : ", maybe only by the clock")}. Right-click its icon by the clock, choose Quit, then start this one again.", Trial.Title); Shutdown(); return; }
             try { using var c = new NamedPipeClientStream(".", Name, PipeDirection.Out); c.Connect(1500); using var w = new StreamWriter(c); w.WriteLine(e.Args.Length > 0 ? Path.GetFullPath(e.Args[0]) : ""); w.Flush(); Watch.Why("already open, handed over to that window"); Shutdown(); return; } catch { }
         }
         var win = new MainWindow(e.Args.FirstOrDefault(File.Exists) is { } f ? Path.GetFullPath(f) : null); MainWindow = win; Watch.Listen(win); win.Show();
@@ -37,6 +38,11 @@ public partial class App : Application
                 }
                 catch (Exception x) { Log.Write("pipe: " + x.Message); await Task.Delay(500); }
         });
+    }
+    /// <summary>Whether another build of this trial is open, and if so, whether it has a window. Null when it is this same build.</summary>
+    static bool? Older()
+    {
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("Snapback")) try { if (p.Id != Environment.ProcessId && p.MainModule?.FileName is { } f && f.StartsWith(Trial.Root, StringComparison.OrdinalIgnoreCase) && !f.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return p.MainWindowHandle != 0; } catch { } return null;
     }
     protected override void OnExit(ExitEventArgs e) { Watch.Why("normal exit"); FF.KillAll(); _mx?.Dispose(); if (MainWindow is not null || Updates.State == Updates.S.Ready) Updates.Finish(); base.OnExit(e); }
 }

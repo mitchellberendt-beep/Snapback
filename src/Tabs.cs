@@ -52,7 +52,7 @@ public partial class MainWindow
             ProjRow.Children.Add(b); if (now) on = b;
         }
         if (shown.Count < _tabs.Count) { var more = new Button { Style = (Style)FindResource("Icon"), Content = "\uE70D", FontSize = 11, ToolTip = $"All {_tabs.Count} open projects", VerticalAlignment = VerticalAlignment.Center }; System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(more, true); more.Click += (_, _) => Ui.Popup(_tabs.Select(t => (object)Ui.Item("", Caps.Up(t.P.Name) + (IsDirty(t.P, t.Disk) ? "   not saved" : ""), null, () => SwitchTo(t), true, t == _tab))); ProjRow.Children.Add(more); }
-        Projs.UpdateLayout(); Status.MaxWidth = Math.Clamp(room - ProjRow.ActualWidth, 0, 620); bool first = ProjLine.ActualWidth < 1; int ms = !first && S.Animations ? 170 : 0; double w = Math.Max(0, on.ActualWidth - 20);
+        Projs.UpdateLayout(); Status.MaxWidth = Math.Clamp(room - ProjRow.ActualWidth, 0, 620); bool first = ProjLine.ActualWidth < 1; int ms = !first && S.Moves ? 170 : 0; double w = Math.Max(0, on.ActualWidth - 20);
         ProjAt.BeginAnimation(TranslateTransform.XProperty, Motion.To(on.TranslatePoint(new Point(), ProjRow).X + 10, ms)); ProjLine.BeginAnimation(WidthProperty, Motion.To(w, ms, first ? w : ProjLine.ActualWidth));
     }
 }

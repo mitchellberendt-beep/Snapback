@@ -43,7 +43,10 @@ public static class Ui
         var w = new Window { Owner = owner, Title = title, Width = width, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.CanResize, MinWidth = width * 0.75, MinHeight = 170, MaxHeight = SystemParameters.WorkArea.Height, FontFamily = Caps.Font, ShowInTaskbar = false, Background = R("Bg"), Foreground = R("Fg") };
         w.SourceInitialized += (_, _) => { DarkTitle(w); if (w.Content is FrameworkElement { Tag: not "pinned" } c and not ScrollViewer) { w.Content = null; w.Content = new ScrollViewer { Content = c, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; } }; w.Loaded += (_, _) => Motion.In(w.Content as FrameworkElement, 0, 10, 140); w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) w.Close(); }; return w;
     }
-    public static Button Btn(string text, Action a, bool primary = false) { var b = new Button { Content = text, Style = (Style)Application.Current.Resources[primary ? "Primary" : "Flat"], Margin = new Thickness(6, 0, 0, 0) }; if (!primary) b.Background = R("Raised"); b.Click += (_, _) => a(); return b; }
+    public static Button Btn(string text, Action a, bool primary = false) { var b = new Button { Content = text, Style = (Style)Application.Current.Resources[primary ? "Primary" : "Flat"], Margin = new Thickness(6, 0, 0, 0) }; if (!primary) b.Background = R("Raised"); if (text == "···") { b.Content = Mark("\uE712", "", 14); Say(b, "More"); } else if (text.StartsWith('+')) { b.Content = Mark("\uE710", text[1..].Trim()); Say(b, text[1..].Trim()); } b.Click += (_, _) => a(); return b; }
+    static void Say(DependencyObject o, string name) => System.Windows.Automation.AutomationProperties.SetName(o, name);
+    /// <summary>An icon with a word behind it.</summary>
+    public static StackPanel Mark(string icon, string text, double size = 12) { var s = new StackPanel { Orientation = Orientation.Horizontal }; s.Children.Add(new TextBlock { Text = icon, FontFamily = Icons, FontSize = size, VerticalAlignment = VerticalAlignment.Center }); if (text != "") s.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(size * 0.55, 0, 0, 0) }); return s; }
     static readonly Dictionary<string, Brush> _badge = new();
     /// <summary>A vivid icon tile that marks a real tool, as opposed to a small convenience button.</summary>
     public static Border Badge(string icon, string from, string to, double size = 24)
@@ -55,7 +58,15 @@ public static class Ui
     {
         var s = new StackPanel { Orientation = Orientation.Horizontal }; var b = Badge(icon, from, to, size); b.Margin = new Thickness(0, 0, 8, 0); s.Children.Add(b); s.Children.Add(new TextBlock { Text = text, FontSize = font, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center }); return s;
     }
-    public static TextBlock Text(string s, bool dim = false, double size = 14) => new() { Text = s, Foreground = R(dim ? "Dim" : "Fg"), FontSize = Math.Max(12.5, size), TextWrapping = TextWrapping.Wrap };
+    public static TextBlock Text(string s, bool dim = false, double size = 14) => new() { Text = s, Foreground = R(dim ? "Dim" : "Fg"), FontSize = Math.Max(12.5, size), FontFamily = size >= 16 ? Big : Caps.Font, TextWrapping = TextWrapping.Wrap };
+    /// <summary>The same letters, drawn for large sizes.</summary>
+    public static readonly FontFamily Big = new("Segoe UI Variable Display, Segoe UI");
+    /// <summary>What an empty place says: a picture, a title, what will show up there, and a button when there is something to do.</summary>
+    public static StackPanel Empty(string icon, string title, string text, Button? go = null)
+    {
+        var s = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center }; var ring = new Border { Width = 104, Height = 104, CornerRadius = new CornerRadius(52), Background = R("Card"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16), Child = new Border { Width = 70, Height = 70, CornerRadius = new CornerRadius(35), Background = R("OnG"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = icon, FontFamily = Icons, FontSize = 28, Foreground = R("Fg"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } } }; s.Children.Add(ring);
+        var a = Text(title, false, 18); a.FontWeight = FontWeights.SemiBold; var b = Text(text, true); foreach (var x in new[] { a, b }) { x.TextAlignment = TextAlignment.Center; x.Margin = new Thickness(0, 0, 0, 5); s.Children.Add(x); } if (text == "") b.Visibility = Visibility.Collapsed; if (go is not null) { go.HorizontalAlignment = HorizontalAlignment.Center; go.Margin = new Thickness(0, 12, 0, 0); s.Children.Add(go); } return s;
+    }
 
     /// <summary>Ask for a line of text. Returns null if cancelled.</summary>
     public static string? Ask(Window owner, string title, string label, string value)

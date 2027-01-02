@@ -177,7 +177,7 @@ public partial class MainWindow
         if (on == _queueOn && (!on || help == _helpOn && cap == _capOn)) return; if (on && !_queueOn) { _files.EndPeek(); if (_full) FullScreen(false); if (_mini) Mini(false); _v?.Pause(true); Eng?.Pause(); }
         _queueOn = on; _helpOn = on && help; _capOn = on && cap; ViewStage.Visibility = on || Editing ? Visibility.Hidden : Visibility.Visible; EditStage.Visibility = on || !Editing ? Visibility.Hidden : Visibility.Visible;
         if (on) { FrameworkElement pg = cap ? CapturePage() : help ? _help ??= new HelpPage(this) : _rq ??= new RenderQueue(this, (DataTemplate)FindResource("JobRow")); QueuePage.Child = pg; QueuePage.Visibility = Visibility.Visible; if (!help && !cap) _rq!.Shown(); Motion.In(pg, 0, 12, 170); } else QueuePage.Visibility = Visibility.Collapsed;
-        ((UIElement)Heading.Parent).Visibility = on ? Visibility.Hidden : Visibility.Visible; MoveTab(true);
+        ((UIElement)((FrameworkElement)Heading.Parent).Parent).Visibility = on ? Visibility.Hidden : Visibility.Visible; MoveTab(true);
     }
     /// <summary>Back to whatever the queue was opened over.</summary>
     void LeaveQueue() { if (!_queueOn) return; if (BothOff) { S.HideTab = "edit"; S.Save(); ApplyModes(); } ShowQueue(false); _quiet = true; (Editing ? TabEdit : _final ? TabFinal : TabView).IsChecked = true; _quiet = false; MoveTab(true); }

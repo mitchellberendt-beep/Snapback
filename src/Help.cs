@@ -30,7 +30,7 @@ public sealed class HelpPage : Border
         var foot = Caps.Note(Ui.Text("Snapback is free. It uses FFmpeg and mpv, which are free software. Their licenses are in the licenses folder beside the app.", true, 12)); foot.Margin = new Thickness(2, 18, 0, 0); body.Children.Add(foot);
         Child = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; Load(); _find.TextChanged += (_, _) => Fill(); Fill(); Up(); Updates.Changed += () => Dispatcher.BeginInvoke(Up);
     }
-    static TextBlock Head(string t, double above = 16) { var h = Ui.Text(t, false, 15); h.FontWeight = FontWeights.SemiBold; h.Margin = new Thickness(2, above, 0, 6); h.VerticalAlignment = VerticalAlignment.Center; return h; }
+    static TextBlock Head(string t, double above = 16) { var h = Ui.Text(t, false, 17); h.FontWeight = FontWeights.SemiBold; h.Margin = new Thickness(2, above, 0, 6); h.VerticalAlignment = VerticalAlignment.Center; return h; }
     void Load()
     {
         using var r = new StreamReader(typeof(HelpPage).Assembly.GetManifestResourceStream("guide.md")!); Part? now = null;

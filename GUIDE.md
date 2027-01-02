@@ -27,7 +27,7 @@
 ## Trim a clip for good
 1. Open the clip in **View** and click **Trim** under the video, or press **X**.
 2. Cut it like in Edit: **S** splits, **Delete** removes a piece, and you can drag the ends. **Ctrl+Z** undoes. Playing skips what you removed.
-3. Click **Trim and replace**. The trimmed clip keeps the name, place, tag and star, and every sound track stays separate with its name.
+3. Click **Trim and replace**. The trimmed clip keeps the name, place, tag and star, and every sound track stays separate with its name. Or click **Save as new clip** to keep the original and get the trimmed part as its own clip beside it.
 
 - The video and sound are copied as they are. Only the few frames between a cut and the next place the video can start are made again, at very high quality.
 - Some clips, such as AV1 ones, can't be joined that way. Snapback then asks: move the cuts a little with no loss, or keep the exact cuts and remake the picture.
@@ -108,7 +108,7 @@ Everything here stays on this PC. Nothing is sent anywhere.
 To begin again with an empty scene, use **Start capture setup over** in Settings.
 
 **Instant replay**
-- Turn on **Instant replay** at the bottom left of the **Capture** tab. Snapback then keeps the last few minutes in memory, also when its window is closed. What you don't save is deleted.
+- Turn on **Instant replay** at the bottom left of the **Capture** tab, or click **Turn on** above the lengths. Snapback then keeps the last few minutes in memory, also when its window is closed. What you don't save is deleted.
 - Click **Save now**, or press the shortcut you set, to save the last 30 seconds, 1 minute or 3 minutes. Click a length or a shortcut to change it. Keys that turn yellow are used by another program, so pick others.
 - With your whole screen added, messages and anything else on it can end up in a clip. Your microphone is only recorded if you add it.
 
@@ -214,14 +214,14 @@ Everything here shows live while you drag, and the render looks the same as the 
 ## Exporting
 The **Render** section is at the bottom right in Edit. Each button opens the render window with the usual settings filled in. Press Render or Enter to start.
 - **Render as**, with the YouTube and TikTok logos: one video for that site, or **Both** for one of each.
-- **Render as MP3 or WAV**: only the sound. MP3 is small and plays anywhere. WAV is uncompressed, for other editing programs.
+- **Sound only**, as MP3 or WAV. MP3 is small and plays anywhere. WAV is uncompressed, for other editing programs.
 - **Copy for Discord**: a version small enough to paste into a chat. See **Discord** above.
 - **Custom render…**: choose the shape, size, frame rate, file type, quality or largest file size, and sound yourself. It starts with what you picked last time, and **Back to standard** undoes that. The list at the top also has soundboard, GIF and lossless trim.
 - **Part**, in the render window, switches between the whole timeline and the highlighted part.
 - **Save as my default** keeps your choices for YouTube, TikTok, MP3, WAV or Discord, and **Reset** brings the original ones back.
 - Progress, time left and the folder show in the **Render Queue** tab. Windows also shows a pop-up when everything is done.
 - YouTube files keep the clip's full size and frame rate. TikTok files are 1080x1920 and stay under about 280 MB so the phone app accepts them.
-- **Render**, top right, or Ctrl+E opens **Custom render**. Only the tracks you have switched on are included.
+- **Render**, top right, or Ctrl+E opens **Custom render**. It is gray when there is nothing to render; point at it to see why. Only the tracks you have switched on are included.
 - With only sound on the timeline, a video has a black picture. GIF and lossless trim need a real picture, so they are grayed out.
 - Files go to your exports folder, which you can change in **Settings**, and are copied so you can paste them into Discord.
 - Sizes bigger than the clip are not listed. Earlier exports are never overwritten.
@@ -229,7 +229,7 @@ The **Render** section is at the bottom right in Edit. Each button opens the ren
 The keyboard icon, top right, lists every shortcut.
 
 ## The file list
-- **Recently captured** shows what Snapback recorded in the last 30 days, and always at least the newest 20 clips. It still finds a clip that you move to another folder on the same drive. The game's name is on the second line.
+- **Recently captured** shows what Snapback recorded in the last 30 days, and always at least the newest 20 clips. It still finds a clip that you move to another folder on the same drive. The game's name is on the second line, and the clip's length is on its picture.
 - **Clips** shows your folders, sorted by their newest clip. Clips that aren't in a folder and aren't under Recently captured are listed below them.
 - Open a clip from a new folder and Snapback offers to make that folder the default. All default folders are in Settings.
 - Rows with your most recent games can be turned on in the **...** menu.

@@ -43,11 +43,11 @@ public partial class MainWindow
         }
         return new Border { Background = Ui.R("Card"), BorderBrush = Ui.R("CardLine"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Child = g };
     }
-    Grid RenderRow(Border group, string? side)
+    Grid RenderRow(Border group, string label = "Render as")
     {
-        var g = new Grid { Margin = new Thickness(0, 0, 0, 8), MaxWidth = 380, HorizontalAlignment = HorizontalAlignment.Stretch }; g.ColumnDefinitions.Add(new() { Width = new GridLength(68) }); g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        var t = Ui.Text("Render as", false, 13); t.TextWrapping = TextWrapping.NoWrap; t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(2, 0, 0, 0); g.Children.Add(t); Grid.SetColumn(group, 1); g.Children.Add(group);
-        if (side is not null) { var s = Ui.Text(side, true, 12); s.TextWrapping = TextWrapping.NoWrap; s.VerticalAlignment = VerticalAlignment.Center; s.Margin = new Thickness(9, 0, 2, 0); Grid.SetColumn(s, 2); g.Children.Add(s); } return g;
+        var g = new Grid { Margin = new Thickness(0, 0, 0, 8), MaxWidth = 380, HorizontalAlignment = HorizontalAlignment.Stretch }; g.ColumnDefinitions.Add(new() { Width = new GridLength(78) }); g.ColumnDefinitions.Add(new());
+        var t = Ui.Text(label, false, 13); t.TextWrapping = TextWrapping.NoWrap; t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(2, 0, 0, 0); g.Children.Add(t); Grid.SetColumn(group, 1); g.Children.Add(group);
+        return g;
     }
     Button RenderCard(string icon, string a, string b, string title, TextBlock sub, string tip, Action go)
     {
@@ -56,12 +56,12 @@ public partial class MainWindow
     }
     void BuildRender()
     {
-        var h = Ui.Text("Render", false, 15); h.FontWeight = FontWeights.SemiBold; RenderBox.Children.Add(h); _hint.Foreground = Ui.R("Dim"); RenderBox.Children.Add(_hint);
+        var h = Ui.Text("Render", false, 17); h.FontWeight = FontWeights.SemiBold; RenderBox.Children.Add(h); _hint.Foreground = Ui.R("Dim"); RenderBox.Children.Add(_hint);
         static TextBlock T(string s) => new() { Text = s, FontSize = 13.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         RenderBox.Children.Add(RenderRow(Group(
             RenderBtn(Logos.Mark("youtube", 25)!, "Render as YouTube", "YouTube: an MP4 at the clip's full size and frame rate, high quality", () => Render("youtube")),
             RenderBtn(Logos.Mark("tiktok", 22)!, "Render as TikTok", "TikTok: a 1080×1920 MP4 using your TikTok framing, kept small enough for the phone app", () => Render("tiktok")),
-            RenderBtn(T("Both"), "Render as both YouTube and TikTok", "Both: one YouTube file and one TikTok file, named to match", () => Render("both"))), null));
+            RenderBtn(T("Both"), "Render as both YouTube and TikTok", "Both: one YouTube file and one TikTok file, named to match", () => Render("both")))));
         RenderBox.Children.Add(RenderRow(Group(
             RenderBtn(T("MP3"), "Render as MP3", "MP3: just the sound of your edit, in a small file that plays anywhere", () => Render("mp3")),
             RenderBtn(T("WAV"), "Render as WAV", "WAV: just the sound of your edit, uncompressed, for other editing programs", () => Render("wav"))), "Sound only"));
@@ -70,7 +70,7 @@ public partial class MainWindow
     }
     void RenderHint()
     {
-        _hint.Foreground = Lit ? Ui.B("#F2C14E") : Ui.R("Dim"); _hint.Text = Line.Range is { } r ? $"Highlighted part only, {Ui.Time(r.b - r.a, true)}" : !Full ? "Nothing on the timeline yet" : $"Whole timeline, {Ui.Time(_p.Length - _p.ContentStart, true)}";
+        RenderState(); _hint.Foreground = Lit ? Ui.B("#F2C14E") : Ui.R("Dim"); _hint.Text = Line.Range is { } r ? $"Highlighted part only, {Ui.Time(r.b - r.a, true)}" : !Full ? "Nothing on the timeline yet" : $"Whole timeline, {Ui.Time(_p.Length - _p.ContentStart, true)}";
         _dcSub.Text = $"Shrinks it to under {S.DiscordMB:0.#} MB and copies it, ready to paste";
     }
 }

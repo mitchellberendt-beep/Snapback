@@ -58,15 +58,17 @@ public static class Theme
         if (role == "onpri") return Contrast(Colors.White, Blue(Hex("#1F93C4"))) >= Contrast(Hex("#101318"), Blue(Hex("#1F93C4"))) ? Colors.White : Hex("#101318");
         if (role == "pri") { var on = Map(c, "onpri"); return Nudge(Blue(c), on == Colors.White ? Colors.Black : Colors.White, on, 4.5); }
         if (role == "text") return Nudge(Blue(c), Fg, Bg, 4.5);
-        if (role == "on") return Nudge(Mix(Bg, Blue(c), IsLight ? 0.3 : 0.45), Bg, Fg, 5.5);
-        if (role == "tint") { var t = Blue(c); return Color.FromArgb(a, t.R, t.G, t.B); }
+        if (role == "on" && IsLight) return Nudge(Mix(Bg, Blue(Hex(c.R < 0x30 ? "#4FB3D9" : "#7F9CF5")), 0.34), Bg, Fg, 7); if (role == "on") return Nudge(Mix(Bg, Blue(c), IsLight ? 0.3 : 0.45), Bg, Fg, 5.5);
+        if (role == "sel" && IsLight) { var t = Mix(Bg, Blue(Hex("#4FB3D9")), a > 0x50 ? 0.36 : 0.16); return t; } if (role is "tint" or "sel") { var t = Blue(c); return Color.FromArgb(a, t.R, t.G, t.B); }
+        if (role == "card" && IsLight) return Color.FromArgb(a > 0x18 ? (byte)0xF6 : (byte)0xD0, 255, 255, 255);
+        if (role == "edge" && IsLight) return Color.FromArgb(a > 0x18 ? (byte)0x18 : (byte)0x3A, 0x1E, 0x2A, 0x40);
         int chroma = Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B)); bool grey = chroma < 14 || chroma <= 72 && h is >= 195 and <= 242; Color r;
         if (grey)
         {
-            double t = (l - 0.065) / 0.855; if (IsLight && t is > 0 and < 0.6) t = t < 0.3 ? t * 0.62 : 0.186 + (t - 0.3) * 1.38; if (t < 0) { if (a < 255) return IsLight ? Color.FromArgb((byte)(a * 0.18), 0, 0, 0) : c; r = Mix(Bg, IsLight ? Colors.White : Colors.Black, Math.Min(1, -t * 9)); }
+            double t = (l - 0.065) / 0.855; if (IsLight && t is > 0 and < 0.6) t = t < 0.3 ? t * 0.62 : 0.186 + (t - 0.3) * 1.38; if (t < 0) { if (a < 255) return IsLight ? Color.FromArgb((byte)(a * 0.18), 0, 0, 0) : c; r = Mix(Bg, IsLight ? Colors.White : Colors.Black, Math.Min(1, -t * 9) * (IsLight ? 0.4 : 1)); }
             else { r = Mix(Bg, Fg, Math.Min(1, t)); if (t < 0.6) r = Mix(r, Accent, 0.05); if (t > 0.6 && a == 255) r = Nudge(r, Fg, Bg, 4.6); } return Color.FromArgb(a, r.R, r.G, r.B);
         }
-        if (a < 255) return c; if (l < 0.25) return Mix(Bg, FromHsl(h, 0.7, 0.5), 0.2); return Nudge(c, Fg, Bg, l > 0.66 ? 5.8 : 3.2); // the pale ones are used for words
+        if (a < 255) return IsLight ? Color.FromArgb((byte)Math.Min(255, a * 1.9), c.R, c.G, c.B) : c; if (l < 0.25) return Mix(Bg, FromHsl(h, 0.7, 0.5), 0.2); if (IsLight && l > 0.66) { for (double q = 0.5; q > 0.1; q -= 0.01) if (Contrast(FromHsl(h, Math.Min(s, 0.95), q), Mix(Bg, c, 0.35)) >= 4.8) return FromHsl(h, Math.Min(s, 0.95), q); return Fg; } return Nudge(c, Fg, Bg, l > 0.66 ? 7 : 3.2); // the pale ones are used for words
     }
     /// <summary>One of the standard blues, moved to the accent. The step between two blues becomes the same step between two accents.</summary>
     static Color Blue(Color c) { var (h, s, l) = Hsl(c); var (ah, a_s, al) = Hsl(Accent); return FromHsl((ah + (h - 197) * 0.8 + 360) % 360, Math.Clamp(s * a_s / 0.64, 0, 1), Math.Clamp(l + (al - 0.58) * 0.7, 0.05, 0.95)); }

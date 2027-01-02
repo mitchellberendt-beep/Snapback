@@ -19,7 +19,7 @@ public partial class MainWindow
     Popup? _cue; TextBlock _cueIcon = null!; Border _cueDisc = null!; int _cueTurn;
     void Flash(bool playing)
     {
-        if (!S.Animations || !IsVisible || Video.ActualHeight < 60) return;
+        if (!S.Moves || !IsVisible || Video.ActualHeight < 60) return;
         if (_cue is null)
         {
             _cueIcon = new TextBlock { FontFamily = Ui.Icons, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; _cueDisc = new Border { Background = Ui.Fix("#A6090D16"), Child = _cueIcon, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -44,7 +44,7 @@ public partial class MainWindow
             _grip = new Popup { AllowsTransparency = true, StaysOpen = true, IsHitTestVisible = false, Placement = PlacementMode.Relative, PlacementTarget = Root, Child = _gripBar }; _grip.Opened += (_, _) => Through(_grip);
         }
         if (to > 0 && !_grip.IsOpen) { double t = TopBar.IsVisible ? TopBar.ActualHeight : 0, h = Math.Clamp((Root.ActualHeight - t) * 0.16, 40, 84); _gripBar.Height = h; _grip.HorizontalOffset = 5; _grip.VerticalOffset = t + (Root.ActualHeight - t) * 0.44 - h / 2; _grip.IsOpen = true; }
-        var a = Motion.To(to, S.Animations ? to > 0 ? 160 : 220 : 0); a.Completed += (_, _) => { if (_gripTo == 0) _grip.IsOpen = false; }; _gripBar.BeginAnimation(OpacityProperty, a);
+        var a = Motion.To(to, S.Moves ? to > 0 ? 160 : 220 : 0); a.Completed += (_, _) => { if (_gripTo == 0) _grip.IsOpen = false; }; _gripBar.BeginAnimation(OpacityProperty, a);
     }
     void GripAway() { _gripTo = 0; if (_grip is null) return; _gripBar.BeginAnimation(OpacityProperty, null); _grip.IsOpen = false; }
 

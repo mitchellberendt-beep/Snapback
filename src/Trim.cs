@@ -40,7 +40,7 @@ public partial class MainWindow
     {
         var tb = new StackPanel { Orientation = Orientation.Horizontal }; tb.Children.Add(new TextBlock { Text = "\uE8C6", FontFamily = Ui.Icons, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }); tb.Children.Add(new TextBlock { Text = "Trim", FontWeight = FontWeights.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center }); _trimBtn = new ToggleButton { Style = (Style)FindResource("Flat"), Background = Ui.R("OnG"), Content = tb, Padding = new Thickness(14, 7, 15, 8), ToolTip = "Cut off what you don't need, without losing quality  (X)" }; System.Windows.Automation.AutomationProperties.SetName(_trimBtn, "Trim"); _trimBtn.Click += (_, _) => ToggleTrim(); ClipBtns.Children.Insert(0, _trimBtn);
         _tl = new Timeline { Slim = true, AllowDrop = false, VerticalAlignment = VerticalAlignment.Top, Wave = _ => false }; _trimRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 6, 0, 2) };
-        var s = new StackPanel(); s.Children.Add(new Border { Background = Ui.B("#1A202C"), BorderBrush = Ui.B("#6A8BBC"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(9), Padding = new Thickness(1), Child = _tl }); s.Children.Add(_trimRow);
+        var s = new StackPanel(); s.Children.Add(new Border { Background = Ui.B("#1A202C"), BorderBrush = Ui.B("#3A4C70"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(1), Child = _tl }); s.Children.Add(_trimRow);
         _trimBox = new Border { Child = s, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed }; var host = (Panel)Bar.Parent; host.Children.Insert(host.Children.IndexOf(Bar) + 1, _trimBox);
         _tl.Scrub += (t, done) => { if (!_trimBusy) TrimGo(t, done); }; _tl.Peek += t => { _peeked = true; TrimGo(t, false); _tl.SetPosition(Math.Min(_tl.Position, _tp!.Length), false); TrimSay(); };
         _tl.Committed += () => { TrimKeep(); if (_peeked) { _peeked = false; TrimGo(_tl.Position, true); } }; _tl.RangeChanged += TrimButtons; _tl.SelectionChanged += TrimButtons;
@@ -112,15 +112,15 @@ public partial class MainWindow
     }
 
     // ---- the row under it
-    Button? _tUndo, _tRedo, _tDel, _tSave;
+    Button? _tUndo, _tRedo, _tDel, _tSave, _tNew;
     void TrimRow()
     {
-        _trimRow.Children.Clear(); var right = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(right, Dock.Right); _trimRow.Children.Add(right); _tSave = Ui.Btn("Trim and replace", () => TrimSave()); _tSave.Style = (Style)FindResource("Primary"); _tSave.ToolTip = "Save the trimmed clip in place of this one. The original goes to the Recycle Bin."; right.Children.Add(_tSave); right.Children.Add(Ui.Btn("Close", TrimClose));
+        _trimRow.Children.Clear(); var right = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(right, Dock.Right); _trimRow.Children.Add(right); _tSave = Ui.Btn("Trim and replace", () => TrimSave(), true); _tSave.ToolTip = "Save the trimmed clip in place of this one. The original goes to the Recycle Bin."; right.Children.Add(_tSave); _tNew = Ui.Btn("Save as new clip", () => TrimSave(copy: true)); _tNew.ToolTip = "Save the trimmed part as its own clip in the same folder. This clip stays as it is."; right.Children.Insert(0, _tNew); right.Children.Add(Ui.Btn("Close", TrimClose));
         var left = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(left, Dock.Left); _trimRow.Children.Add(left); Button B(string icon, string tip, Action a) { var b = new Button { Style = (Style)FindResource("Icon"), Content = icon, ToolTip = tip, Focusable = false }; b.Click += (_, _) => a(); left.Children.Add(b); return b; }
         B("\uE8C6", "Split at the red line  (S)", TrimSplit); _tDel = B("\uE74D", "Delete the picked or highlighted part  (Del)", TrimDelete); B("\uE76B", "Trim start to the red line  ([)", () => TrimSide(true)); B("\uE76C", "Trim end to the red line  (])", () => TrimSide(false)); _tUndo = B("\uE7A7", "Undo  (Ctrl+Z)", () => TrimBack(_th.Undo())); _tRedo = B("\uE7A6", "Redo  (Ctrl+Y)", () => TrimBack(_th.Redo()));
         _trimText = Ui.Text("", true, 12); _trimText.TextWrapping = TextWrapping.NoWrap; _trimText.TextTrimming = TextTrimming.CharacterEllipsis; _trimText.VerticalAlignment = VerticalAlignment.Center; _trimText.Margin = new Thickness(10, 0, 8, 0); _trimRow.Children.Add(_trimText); TrimButtons();
     }
-    void TrimButtons() { if (_tp is null || _tDel is null || _trimBusy) return; _tDel.IsEnabled = _tl.Range is not null || _tl.Selected is not null; _tUndo!.IsEnabled = _th.CanUndo; _tRedo!.IsEnabled = _th.CanRedo; _tSave!.IsEnabled = TrimChanged; TrimSay(); }
+    void TrimButtons() { if (_tp is null || _tDel is null || _trimBusy) return; _tDel.IsEnabled = _tl.Range is not null || _tl.Selected is not null; _tUndo!.IsEnabled = _th.CanUndo; _tRedo!.IsEnabled = _th.CanRedo; _tSave!.IsEnabled = _tNew!.IsEnabled = TrimChanged; TrimSay(); }
     void TrimSay() { if (_tp is null || _trimBusy) return; int n = _info?.AudioTracks ?? _tp.Clips[0].Tracks; double all = _tp.Clips[0].SrcDuration; _trimText.Text = TrimChanged ? $"Keeps {Ui.Time(_tp.Length, true)} of {Ui.Time(all, true)}. " + (n > 1 ? $"All {n} sound tracks stay separate." : "The sound is copied as it is.") : "Drag the ends in, or split and delete what you don't want."; }
     /// <summary>Put a question or the progress in place of the buttons.</summary>
     void TrimAsk(string text, params (string t, Action a)[] opts)
@@ -135,32 +135,39 @@ public partial class MainWindow
         var l = new Dictionary<string, string>(); void Add(Project p) { if (p.Clips.Any(c => c.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) || p.Audio.Any(a => a.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) l[p.Id] = p.Name; }
         foreach (var p in _tabs.Select(t => t.P).Append(_p)) if (p.Edited || p.File is not null) Add(p); foreach (var r in Project.Recent(500)) Add(r.p); try { if (Directory.Exists(S.ProjectFolder)) foreach (var f in Directory.GetFiles(S.ProjectFolder, "*" + Ext)) try { if (Json.Parse<Project>(File.ReadAllText(f)) is { } p) Add(p); } catch { } } catch { } return l.Values.Distinct().ToList();
     }
-    void TrimSave(Cutter.Way way = Cutter.Way.Exact, bool asked = false)
+    void TrimSave(Cutter.Way way = Cutter.Way.Exact, bool asked = false, bool copy = false)
     {
         if (_trimBusy || _tp is null || _trimFor is not { } path) return; if (!TrimChanged) { Say("Nothing has been trimmed yet."); return; } var keep = new List<Cutter.Piece>(); foreach (var c in _tp.Clips) if (keep.Count > 0 && Math.Abs(keep[^1].Out - c.In) < 0.002) keep[^1] = keep[^1] with { Out = c.Out }; else keep.Add(new(c.In, c.Out));
-        if (!asked && UsedBy(path) is { Count: > 0 } u) { _v?.Pause(true); TrimAsk($"This clip is used in {(u.Count == 1 ? "the edit" : $"{u.Count} edits:")} {string.Join(", ", u.Take(3).Select(n => $"\"{n}\""))}{(u.Count > 3 ? " and more" : "")}. Trimming moves the cuts there to other moments.", ("Trim anyway", () => TrimSave(way, true)), ("Cancel", TrimRow)); return; } _trimJob = TrimWrite(path, keep, way);
+        if (!asked && !copy && UsedBy(path) is { Count: > 0 } u) { _v?.Pause(true); TrimAsk($"This clip is used in {(u.Count == 1 ? "the edit" : $"{u.Count} edits:")} {string.Join(", ", u.Take(3).Select(n => $"\"{n}\""))}{(u.Count > 3 ? " and more" : "")}. Trimming moves the cuts there to other moments.", ("Trim anyway", () => TrimSave(way, true)), ("Cancel", TrimRow)); return; } _trimJob = TrimWrite(path, keep, way, copy);
     }
-    async Task TrimWrite(string path, List<Cutter.Piece> keep, Cutter.Way way)
+    async Task TrimWrite(string path, List<Cutter.Piece> keep, Cutter.Way way, bool copy)
     {
         var part = path + Cutter.Part; _trimBusy = true; _trimStop = new(); _v?.Pause(true); _tl.IsHitTestVisible = false; var ct = _trimStop.Token; TrimAsk("Saving…  0%", ("Cancel", () => _trimStop?.Cancel())); var line = _trimText; string? say = null; bool bad = false; Cutter.Done? d = null; var size = 0L;
         try
         {
             size = new FileInfo(path).Length; try { if (new DriveInfo(Path.GetPathRoot(path)!).AvailableFreeSpace < size * (keep.Sum(k => k.Out - k.In) / Math.Max(0.1, _tp?.Clips[0].SrcDuration ?? 1)) * 1.1 + 50_000_000) throw new InvalidOperationException("There isn't enough free space on this drive to save the trimmed clip."); } catch (ArgumentException) { }
-            d = await Task.Run(() => Cutter.Write(path, keep, part, way, x => Dispatcher.BeginInvoke(() => line.Text = $"Saving…  {x * 100:0}%"), ct), ct); line.Text = "Putting it in place…"; await TrimSwap(path, part, size, d);
+            d = await Task.Run(() => Cutter.Write(path, keep, part, way, x => Dispatcher.BeginInvoke(() => line.Text = $"Saving…  {x * 100:0}%"), ct), ct); line.Text = "Putting it in place…"; if (copy) TrimNew(path, part, d); else await TrimSwap(path, part, size, d);
         }
         catch (CutProblem e)
         {
             string near = "Move the cuts to where no loss is needed"; try { var n = await Task.Run(() => Cutter.Write(path, keep, part, Cutter.Way.Nearest, null, ct, true), ct); if (n.Kept.Count == keep.Count) { double most = n.Kept.Zip(keep, (x, y) => Math.Max(Math.Abs(x.In - y.In), Math.Abs(x.Out - y.Out))).Max(); near = most < 0.05 ? "Cut without any loss" : $"Move the cuts by up to {most:0.0} s, no loss"; } } catch (Exception x) { Log.Write("trim nearest: " + x.Message); }
-            _trimBusy = false; if (_trimFor == path) { TrimAsk(e.Message + " How should it be cut?", (near, () => TrimSave(Cutter.Way.Nearest, true)), ("Keep exact cuts, remake the picture", () => TrimSave(Cutter.Way.Remake, true)), ("Cancel", TrimRow)); return; } say = e.Message; bad = true; }
+            _trimBusy = false; if (_trimFor == path) { TrimAsk(e.Message + " How should it be cut?", (near, () => TrimSave(Cutter.Way.Nearest, true, copy)), ("Keep exact cuts, remake the picture", () => TrimSave(Cutter.Way.Remake, true, copy)), ("Cancel", TrimRow)); return; } say = e.Message; bad = true; }
         catch (OperationCanceledException) { say = "Trim cancelled. The clip was not changed."; }
         catch (Exception e) { Log.Write("trim: " + e); say = e.Message + (File.Exists(path) ? " The clip was not changed." : ""); bad = true; }
         finally { _trimBusy = false; _tl.IsHitTestVisible = true; for (int i = 0; i < 20 && File.Exists(part); i++) try { File.Delete(part); } catch { await Task.Delay(100); } _trimStop = null; }
         if (say is not null) { Say(say, bad); if (_tp is not null) TrimRow(); }
     }
+    string TrimBeside(string path, string part) { var to = Paths.Unique(Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " (trimmed)" + Path.GetExtension(path))); File.Move(part, to); return to; }
+    /// <summary>The finished file becomes a clip of its own. It keeps the tag, the track names and when it was captured.</summary>
+    void TrimNew(string path, string part, Cutter.Done d)
+    {
+        var to = TrimBeside(path, part); var (a, b) = (Library.I.Get(path), Library.I.Get(to)); b.Tag = a.Tag; b.Game = a.Game; b.Title = a.Title; b.Captured = a.Captured; b.Marks = [.. a.Marks]; b.Labels = a.Labels is { } l ? new(l) : null; Library.I.Touch();
+        _trims.Remove(path); if (_trimFor == path) { TrimClose(); _trims.Remove(path); } Say($"Saved as a new clip, {Ui.Time(d.Length, true)} long. The original is unchanged.");
+    }
     /// <summary>The finished file takes the clip's name and place. The original goes to the Recycle Bin, and is kept beside it whenever that can't be done.</summary>
     async Task TrimSwap(string path, string part, long size, Cutter.Done d)
     {
-        string Short() => Ui.Time(d.Length, true); string Both() { var to = Paths.Unique(Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " (trimmed)" + Path.GetExtension(path))); File.Move(part, to); return Path.GetFileName(to); }
+        string Short() => Ui.Time(d.Length, true); string Both() => Path.GetFileName(TrimBeside(path, part));
         void Done() { _trims.Remove(path); if (_trimFor == path) { TrimClose(); _trims.Remove(path); } } if (Bin.Problem(path, size) is { } no) { var n = Both(); Done(); Say($"{no} So both are kept: the trimmed one is \"{n}\".", true); return; }
         string? old = null; bool mine = _v?.Path == path; Eng?.Release(path); if (mine) _v!.Unload();
         for (int i = 0; old is null; i++) try { old = await Task.Run(() => Library.I.Replace(path, part)); } catch (IOException) when (i < 30 && File.Exists(path) && File.Exists(part)) { await Task.Delay(100); } catch (Exception e) { Log.Write("trim swap: " + e.Message); break; }

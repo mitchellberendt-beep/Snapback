@@ -52,7 +52,8 @@ public sealed class Settings
     /// <summary>Shares of the Edit tab: the panel's part of the width beside the list, and the timeline's part of the height.</summary>
     public double PropShare { get; set; } = 0.25; public double TimeShare { get; set; } = 0.34; public double StripHeight { get; set; } = 66; public double PopWidth { get; set; } = 620; public double PopHeight { get; set; } = 660;
     public bool CopyAfterExport { get; set; } = true;
-    public bool Animations { get; set; } = true;
+    public bool Animations { get; set; } = true; /// <summary>Animations are wanted here, and Windows hasn't been told to leave them out.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Moves => Animations && System.Windows.SystemParameters.ClientAreaAnimation;
     /// <summary>The colour theme. Empty is the standard look, "custom" uses the two colours below.</summary>
     public string Theme { get; set; } = ""; public string ThemeBg { get; set; } = "#0A0E17"; public string ThemeAccent { get; set; } = "#4FB3D9";
     public bool RecentGames { get; set; } /// <summary>The strips of recent games made way for Recently captured once. They can be switched on again.</summary>
@@ -112,6 +113,9 @@ public sealed class ClipRecord
     public Dictionary<int, string>? Labels { get; set; }
     /// <summary>When Snapback captured it, and the title of the game that was open then. Zero for clips from anywhere else.</summary>
     public long Captured { get; set; } public string? Title { get; set; }
+    /// <summary>How long it is, in seconds, once that was looked up.</summary>
+    public double Seconds { get; set; } /// <summary>The size of the file when its length was looked up. A trimmed file has another size, so it is looked up again.</summary>
+    public long SecondsOf { get; set; }
 }
 
 /// <summary>
@@ -163,6 +167,8 @@ public sealed class Library
     /// <summary>What is already known about a clip, without touching the drive.</summary>
     public ClipRecord? Peek(string path) { lock (_l) return _byPath.GetValueOrDefault(path); }
     public void Touch() { QueueSave(); Changed?.Invoke(); }
+    /// <summary>Remember how long a clip is, without making every list look again.</summary>
+    public void Lasts(ClipRecord r, double s, long size) { r.Seconds = s; r.SecondsOf = size; QueueSave(); }
     void QueueSave() { (_save ??= new Timer(_ => Flush())).Change(800, Timeout.Infinite); }
     public void Flush() { List<ClipRecord> l; lock (_l) l = _byId.Values.ToList(); lock (_file) Json.Write(_file, l); }
     public List<ClipRecord> All() { lock (_l) return _byId.Values.ToList(); }
@@ -261,7 +267,7 @@ public sealed class Library
         try { File.SetCreationTimeUtc(path, made); File.SetLastWriteTimeUtc(path, wrote); } catch (Exception e) { Log.Write("trim times: " + e.Message); }
         MediaInfo.Forget(path); lock (_l)
         {
-            _byPath.Remove(old); _byId.Remove(r.Id); if (Identify(path) is { } k) { r.Id = k.id; r.Created = k.created; _byId[k.id] = r; } r.Path = path; _byPath[path] = r; var oldName = Path.GetFileName(old); r.Names.RemoveAll(n => n == oldName);
+            _byPath.Remove(old); _byId.Remove(r.Id); if (Identify(path) is { } k) { r.Id = k.id; r.Created = k.created; _byId[k.id] = r; } r.Path = path; r.Seconds = 0; _byPath[path] = r; var oldName = Path.GetFileName(old); r.Names.RemoveAll(n => n == oldName);
         }
         QueueSave(); return old;
     }

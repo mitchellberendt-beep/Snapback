@@ -14,8 +14,8 @@ public partial class MainWindow
 
     void InitLook()
     {
-        ToggleButton B(string icon, string a, string b, Action click) { var t = new ToggleButton { Style = (Style)FindResource("Icon"), Content = Ui.Badge(icon, a, b, 21), Padding = new Thickness(5, 5, 5, 5), Focusable = false }; t.Click += (_, _) => click(); return t; }
-        _lookYt = B("\uE768", YtA, YtB, () => SetTall(false)); _lookYt.ToolTip = "See it as a YouTube video, wide 16:9  (V)"; _lookTk = B("\uE8EA", TtA, TtB, () => SetTall(true)); ClipBtns.Children.Insert(0, _lookTk); ClipBtns.Children.Insert(0, _lookYt); _tb["vTik"] = _lookTk; Hovers("vTik", TallMenu, true); LookBtns();
+        ToggleButton B(string name, string icon, string a, string b, Action click) { var t = new ToggleButton { Style = (Style)FindResource("Icon"), Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { Ui.Badge(icon, a, b, 21), new TextBlock { Text = name, FontFamily = Caps.Font, FontSize = 13.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(7, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center } } }, Padding = new Thickness(5, 5, 5, 5) }; System.Windows.Automation.AutomationProperties.SetName(t, "Show as " + name); t.Click += (_, _) => click(); return t; }
+        _lookYt = B("YouTube", "\uE768", YtA, YtB, () => SetTall(false)); _lookYt.ToolTip = "See it as a YouTube video, wide 16:9  (V)"; _lookTk = B("TikTok", "\uE8EA", TtA, TtB, () => SetTall(true)); ClipBtns.Children.Insert(0, _lookTk); ClipBtns.Children.Insert(0, _lookYt); _tb["vTik"] = _lookTk; Hovers("vTik", TallMenu, true); LookBtns();
     }
     void LookBtns() { _lookYt.IsChecked = !_tall; _lookTk.IsChecked = _tall; _lookYt.Opacity = _tall ? 0.55 : 1; _lookTk.Opacity = _tall ? 1 : 0.55; }
     void SetTall(bool on) { bool was = _tall; _tall = on; LookBtns(); if (was == on) return; _zv.Reset(); ApplyLook(true); Say(on ? "Showing it as a TikTok / Short" : "Showing it as a YouTube video"); }

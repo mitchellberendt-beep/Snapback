@@ -44,7 +44,7 @@ public sealed class Timeline : FrameworkElement
     int _over = -1; readonly SolidColorBrush _overB = new(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF)); internal int OverTrack => _over;
     Rect Band(int i) => i < 0 ? Rect.Empty : i == 0 ? new(0, Top, ActualWidth, VideoH) : i <= Lanes ? new(0, Top + VideoH + LaneY(i - 1), ActualWidth, LaneH(i - 1)) : new(0, MusicY, ActualWidth, MusicRows * MusicH);
     int TrackAt(double y) { for (int i = 0; i <= Lanes + 1; i++) if (Band(i) is var r && y >= r.Top && y < r.Bottom) return i; return -1; }
-    internal void LightTrack(int i) { if (i == _over) return; _over = i; _overB.BeginAnimation(Brush.OpacityProperty, i >= 0 && Settings.Current.Animations ? Motion.To(1, 90, 0) : null); _head.InvalidateVisual(); }
+    internal void LightTrack(int i) { if (i == _over) return; _over = i; _overB.BeginAnimation(Brush.OpacityProperty, i >= 0 && Settings.Current.Moves ? Motion.To(1, 90, 0) : null); _head.InvalidateVisual(); }
     protected override int VisualChildrenCount => 1; protected override Visual GetVisualChild(int i) => _head;
     protected override Size MeasureOverride(Size s) { _head.Measure(s); return new Size(double.IsInfinity(s.Width) ? 100 : s.Width, WantedHeight); }
     protected override Size ArrangeOverride(Size s) { _head.IsHitTestVisible = false; _head.Arrange(new Rect(s)); return s; }
