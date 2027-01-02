@@ -12,11 +12,16 @@ public sealed class Setup
     public bool Replay { get; set; } /// <summary>The question about replay was answered.</summary>
     public bool Asked { get; set; } public bool Used { get; set; } public bool Taught { get; set; }
     public int[] Secs { get; set; } = [30, 60, 180]; /// <summary>Shortcuts for the three lengths and for recording.</summary>
-    public string[] Keys { get; set; } = ["Ctrl+Shift+F9", "Ctrl+Shift+F10", "Ctrl+Shift+F11", "Ctrl+Shift+F12"];
+    public string[] Keys { get; set; } = ["", "", "", ""]; /// <summary>2 since sound has to be added before it is recorded.</summary>
+    public int Made { get; set; }
     public Quality Quality { get; set; } = new(); public bool Tell { get; set; } = true; public bool Tray { get; set; } = true; public bool TrayTold { get; set; }
-    public List<Scene> Scenes { get; set; } = [Scene.Fresh("My screen")]; public int At { get; set; } public List<Voice> Voices { get; set; } = []; public Parts? Unfinished { get; set; }
+    public List<Scene> Scenes { get; set; } = [Scene.Fresh("My scene")]; public int At { get; set; } public List<Voice> Voices { get; set; } = []; public Parts? Unfinished { get; set; }
     static string File_ => Path.Combine(Store.Dir, "capture.json"); static readonly Lock L = new();
-    public static Setup Load() { Setup? s = null; try { if (File.Exists(File_)) s = JsonSerializer.Deserialize<Setup>(File.ReadAllText(File_)); } catch (Exception e) { Store.Log("capture settings: " + e.Message); try { File.Copy(File_, File_ + ".damaged", true); } catch { } } s ??= new(); if (s.Scenes.Count == 0) s.Scenes.Add(Scene.Fresh("My screen")); s.At = Math.Clamp(s.At, 0, s.Scenes.Count - 1); if (s.Secs.Length != 3) s.Secs = [30, 60, 180]; if (s.Keys.Length != 4) s.Keys = new Setup().Keys; return s; }
+    public static Setup Load() { Setup? s = null; try { if (File.Exists(File_)) s = JsonSerializer.Deserialize<Setup>(File.ReadAllText(File_)); } catch (Exception e) { Store.Log("capture settings: " + e.Message); try { File.Copy(File_, File_ + ".damaged", true); } catch { } } s ??= new() { Made = 2 }; if (s.Made < 2) s.Older(); if (s.Scenes.Count == 0) s.Scenes.Add(Scene.Fresh("My scene")); s.At = Math.Clamp(s.At, 0, s.Scenes.Count - 1); if (s.Secs.Length != 3) s.Secs = [30, 60, 180]; if (s.Keys.Length != 4) s.Keys = new Setup().Keys; return s; }
+    /// <summary>A setup from before sound had to be added keeps recording what it did: everything confirmed, the microphone and the devices.</summary>
+    void Older() { Made = 2; if (!Voices.Exists(v => v.Key == "mic:")) Voices.Add(new() { Key = "mic:", Name = "Microphone", Track = "mic", Sure = true }); foreach (var v in Voices) { if (v.Key.Contains(':')) v.Sure = true; if (v.Key == "mic:" && v.Track == "") v.Track = "mic"; } foreach (var s in Scenes) { foreach (var v in Voices.Where(v => v.Sure && v.Track != "")) s.In.Add(v.Key); foreach (var l in s.Pics.Where(p => p.Kind == "camera" && p.Sound != "")) { var k = "dev:" + l.Device; if (!s.In.Contains(k)) s.In.Add(k); if (!Voices.Exists(v => v.Key == k)) Voices.Add(new() { Key = k, Name = l.Name, Track = "game", Sure = true }); } } }
+    /// <summary>Scenes, sound and shortcuts go back to how they were before the first use.</summary>
+    public void Empty() { Scenes = [Scene.Fresh("My scene")]; At = 0; Voices = []; Keys = ["", "", "", ""]; Secs = [30, 60, 180]; Replay = Taught = false; Save(); }
     public void Save() { lock (L) try { Directory.CreateDirectory(Store.Dir); var t = File_ + ".new"; File.WriteAllText(t, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); File.Move(t, File_, true); } catch (Exception e) { Store.Log("capture settings: " + e.Message); } }
 }
 
@@ -25,7 +30,9 @@ public sealed class Row
 {
     public string Key = "", Name = "", Exe = "", Path = "", Why = "", Hint = ""; /// <summary>"app", "mic", "device" or "pc".</summary>
     public string Kind = "app"; public Voice? Mine; public double Gain; public bool Mute; /// <summary>A track's id, "mix" for the Full Mix only, or "out".</summary>
-    public string Track = "mix"; public bool Locked, Playing; public volatile float Level; public long Clip; public string Problem = ""; public Layer? Of; internal HashSet<int> Roots = []; public float Factor => Mute ? 0 : (float)Math.Pow(10, Gain / 20);
+    public string Track = "mix"; public bool Locked, Playing; /// <summary>Its sound was added to this scene.</summary>
+    public bool On; /// <summary>Why it is silent for now, although it was added: its layer is hidden or covered.</summary>
+    public string Hush = ""; public bool Heard => On && Track != "out" && Hush == ""; public volatile float Level; public long Clip; public string Problem = ""; public Layer? Of; internal HashSet<int> Roots = []; public float Factor => Mute ? 0 : (float)Math.Pow(10, Gain / 20);
 }
 
 /// <summary>
@@ -60,7 +67,7 @@ public sealed class Deck : IDisposable
             else { Problem = e.Problem; Store.Log("capture stopped: " + e.Problem); Drop(); } _again = DateTime.UtcNow.AddSeconds(Math.Min(30, 2 << Math.Min(4, _bad++))); Tell();
         }
         else if (_e is { Running: true }) { if (_e.HeldSecs > 20) _bad = 0; }
-        if (S.Replay && _e is null && DateTime.UtcNow > _again) await Turn().ConfigureAwait(false);
+        if (S.Replay && Scene.Any && _e is null && DateTime.UtcNow > _again) await Turn().ConfigureAwait(false);
     }
     void Drop() { var e = _e; _e = null; _key = ""; e?.Dispose(); }
     string KeyNow() { var d = Scene.Display; var q = S.Quality; return string.Join("|", d is null ? "none" : d.Mode == "window" ? "w:" + d.Exe : "m:" + d.Monitor, q.Height, q.Fps, q.Codec, q.Level, q.MaxMbps, q.Preset, string.Join("/", Scene.Sounds.Select(t => t.Id + t.Name))); }
@@ -75,7 +82,7 @@ public sealed class Deck : IDisposable
     {
         await _gate.WaitAsync().ConfigureAwait(false); try
         {
-            if (_end) return; Cams.Keep(_watched || S.Replay || _rec ? Scene.Pics : []); bool want = S.Replay || _rec; if (!want) { Drop(); Problem = ""; } else if (_e is null || !_rec && _key != KeyNow())
+            if (_end) return; Cams.Keep(_watched || S.Replay || _rec ? Scene.Pics : []); bool want = (S.Replay || _rec) && Scene.Any; if (!want) { Drop(); Problem = S.Replay && !Scene.Any ? Nothing : ""; } else if (_e is null || !_rec && _key != KeyNow())
             {
                 Drop(); Starting = true; Tell(); try
                 {
@@ -87,13 +94,13 @@ public sealed class Deck : IDisposable
                 Starting = false; Tell();
             }
             // With nothing running, the Capture tab still shows what would be recorded.
-            bool look = _watched && _e is null; if (!look && _look is not null) { _look.Stop(); _look = null; } if (look && _look is null)
+            bool look = _watched && _e is null && Scene.Pics.Count > 0; if (!look && _look is not null) { _look.Stop(); _look = null; } if (look && _look is null)
                 try { Display? d = null; Win.App? w = null; try { (d, w) = Find(Scene); } catch (IOException e) { Problem = e.Message; } var b = new Board(d, w, Scene.Pics, 0, 30) { Watched = true, Seen = (p, x, y) => Seen?.Invoke(p, x, y) }; _look = b; _lookKey = KeyNow(); if (d is not null || w is not null) Problem = ""; new Thread(() => { b.Run(null); b.Dispose(); }) { IsBackground = true, Name = "Preview" }.Start(); } catch (Exception e) { Problem = e.Message; }
             if (_e is { } n) n.Board.Watched = _watched;
         }
         catch (Exception e) { Store.Log("capture: " + e); Problem = e.Message; } finally { _gate.Release(); Tell(); }
     }
-    string _lookKey = ""; List<string> _t = [];
+    string _lookKey = ""; List<string> _t = []; public const string Nothing = "Add something to record first.";
     /// <summary>The scene or a layer was changed. Places and names take effect at once. A different monitor, size or set of tracks starts replay over.</summary>
     public void Update(bool save = true)
     {
@@ -103,7 +110,7 @@ public sealed class Deck : IDisposable
     /// <summary>During a recording the tracks and the size are fixed, so only scenes with the same ones can be switched to.</summary>
     public bool CanSwitch(Scene s) => !_rec || _e is null || s.Sounds.Select(t => t.Id).SequenceEqual(_t) && (s.Display is null) == (Scene.Display is null) && (s.Display is not { } d || d.Mode == Scene.Display!.Mode && d.Monitor == Scene.Display.Monitor && d.Exe == Scene.Display.Exe);
     public void Switch(int i) { if (i == S.At || i < 0 || i >= S.Scenes.Count) return; if (!CanSwitch(S.Scenes[i])) { Said?.Invoke("That scene has other tracks or another screen, so it can't be used in the middle of a recording.", true); return; } S.At = i; Update(); Tell(); }
-    public void SetReplay(bool on) { if (_rec) { Said?.Invoke("Instant replay can't be changed while recording.", true); return; } S.Replay = on; S.Asked = S.Used = true; _bad = 0; _again = default; S.Save(); Tell(); _ = Task.Run(Turn); }
+    public void SetReplay(bool on) { if (_rec) { Said?.Invoke("Instant replay can't be changed while recording.", true); return; } if (on && !Scene.Any) { Said?.Invoke(Nothing, true); Tell(); return; } S.Replay = on; S.Asked = S.Used = true; _bad = 0; _again = default; S.Save(); Tell(); _ = Task.Run(Turn); }
 
     string Name(string what) { var n = $"{(Game == "" ? what : Game)} {DateTime.Now:yyyy-MM-dd HH.mm.ss}"; foreach (var c in Path.GetInvalidFileNameChars()) n = n.Replace(c, ' '); return n.Trim(); }
     public async Task Save(int which)
@@ -113,7 +120,7 @@ public sealed class Deck : IDisposable
     }
     public async Task Record()
     {
-        if (_stopping || Starting && _rec) return; if (_rec) { await Finish().ConfigureAwait(false); return; } S.Used = true; _rec = true; Tell(); await Task.Run(Turn).ConfigureAwait(false); if (_e is not { Ready: true } e) { _rec = false; Said?.Invoke("The recording didn't start: " + Problem, true); Tell(); _ = Turn(); return; }
+        if (_stopping || Starting && _rec) return; if (_rec) { await Finish().ConfigureAwait(false); return; } if (!Scene.Any) { Said?.Invoke(Nothing, true); return; } S.Used = true; _rec = true; Tell(); await Task.Run(Turn).ConfigureAwait(false); if (_e is not { Ready: true } e) { _rec = false; Said?.Invoke("The recording didn't start: " + Problem, true); Tell(); _ = Turn(); return; }
         try { var dir = _folder(Game); if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dir))!) is { AvailableFreeSpace: < 2_000_000_000 }) throw new IOException("There is less than 2 GB free where your clips are kept."); e.Hold = 3; e.StartRecording(dir, Name("Recording")); S.Unfinished = e.Unfinished; S.Save(); _recAt = e.T0; } catch (Exception x) { _rec = false; Said?.Invoke("The recording didn't start: " + x.Message, true); e.Hold = Longest; _ = Turn(); } Tell();
     }
     /// <summary>Stop recording and put the file together. Replay comes back by itself if it was on.</summary>
@@ -128,19 +135,28 @@ public sealed class Deck : IDisposable
     /// <summary>The same program again, even if it moved or its file got another name.</summary>
     Voice? Known(string key, string name) => S.Voices.Find(v => v.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) ?? S.Voices.Find(v => !v.Key.Contains(':') && !key.Contains(':') && v.Name.Length > 3 && v.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
     public string Suggest(Sort s) => s switch { Sort.Game => "game", Sort.Chat => "chat", Sort.Music => "music", Sort.LeaveOut => "out", _ => "mix" }; bool Has(string t) => t is "mix" or "out" || Scene.Sounds.Exists(x => x.Id == t);
-    Row Fill(Row r, string hint) { r.Hint = hint; r.Mine = Known(r.Key, r.Name); if (r.Mine is { } v) { r.Gain = Math.Clamp(v.Gain, MinGain, MaxGain); r.Mute = v.Mute; if (v.Track != "" && Has(v.Track)) { r.Track = v.Track; return r; } } r.Track = Has(hint) ? hint : "mix"; return r; }
+    /// <summary>Where a row goes. Only what was added counts, with one exception: once games have their own track, a new game goes there by itself.</summary>
+    Row Fill(Row r, string hint)
+    {
+        r.Hint = hint; r.Mine = Known(r.Key, r.Name); if (r.Mine is { } v) { r.Gain = Math.Clamp(v.Gain, MinGain, MaxGain); r.Mute = v.Mute; if (v.Track != "") r.Hint = v.Track == "out" || !Has(v.Track) && !Scene.Usual.Any(u => u.id == v.Track) ? hint : v.Track; if (Scene.In.Contains(v.Key)) { r.On = true; r.Track = Has(v.Track) ? v.Track : "mix"; return r; } }
+        r.Track = "out"; if (hint == "game" && r.Kind is "app" or "pc" && r.Mine?.Track is not "out" && Has("game") && Scene.Sounds.Exists(t => t.Id == "game") && hint == "game") { r.On = true; r.Track = "game"; } return r;
+    }
     void Build()
     {
-        var old = _rows.ToDictionary(r => r.Key); var l = new List<Row>(); if (Audio.PerApp) foreach (var a in _apps) { var r = Fill(new() { Key = a.Exe, Name = a.Name, Exe = a.Exe, Path = a.Path, Roots = a.Roots, Why = a.Why, Playing = a.Active }, Suggest(a.Sort)); if (a.Doubled) { r.Track = "out"; r.Locked = true; } l.Add(r); }
+        var old = _rows.ToDictionary(r => r.Key); var l = new List<Row>(); if (Audio.PerApp) foreach (var a in _apps) { var r = Fill(new() { Key = a.Exe, Name = a.Name, Exe = a.Exe, Path = a.Path, Roots = a.Roots, Why = a.Why, Playing = a.Active }, Suggest(a.Sort)); if (a.Doubled) { r.Track = "out"; r.On = false; r.Locked = true; } l.Add(r); }
         else l.Add(Fill(new() { Key = "pc:", Name = "PC sound", Kind = "pc", Playing = true, Why = "Windows can't give each program its own sound on this PC" }, "game"));
-        foreach (var c in Scene.Pics.Where(p => p.Kind == "camera" && p.Show && p.Sound != "")) l.Add(Fill(new() { Key = "dev:" + c.Device, Name = c.Name, Kind = "device", Of = c, Playing = true }, "game")); var (id, name) = _mic(); l.Add(Fill(new() { Key = "mic:", Name = "Microphone", Kind = "mic", Path = id, Why = name, Playing = true }, "mic"));
-        foreach (var r in l) if (old.TryGetValue(r.Key, out var o)) { r.Level = o.Level; r.Clip = o.Clip; } bool same = l.Count == _rows.Count && l.Zip(_rows).All(z => z.First.Key == z.Second.Key && z.First.Track == z.Second.Track && z.First.Name == z.Second.Name && z.First.Gain == z.Second.Gain && z.First.Mute == z.Second.Mute && z.First.Playing == z.Second.Playing && z.First.Mine?.Sure == z.Second.Mine?.Sure); _rows = l; if (!same) Tell();
+        foreach (var c in Scene.Pics.Where(p => p.Kind == "camera" && p.Sound != "")) { var r = Fill(new() { Key = "dev:" + c.Device, Name = c.Name, Kind = "device", Of = c, Playing = true }, "game"); r.Hush = !c.Show ? "Off while the layer is hidden" : Scene.Covered(c, Shape, _e?.Board.Ratio ?? _look?.Ratio ?? 16 / 9.0) is { } n ? $"Off while {n} covers it" : ""; l.Add(r); } var (id, name) = _mic(); l.Add(Fill(new() { Key = "mic:", Name = "Microphone", Kind = "mic", Path = id, Why = name, Playing = true }, "mic"));
+        foreach (var r in l) if (old.TryGetValue(r.Key, out var o)) { r.Level = o.Level; r.Clip = o.Clip; } bool same = l.Count == _rows.Count && l.Zip(_rows).All(z => z.First.Key == z.Second.Key && z.First.Track == z.Second.Track && z.First.Name == z.Second.Name && z.First.Gain == z.Second.Gain && z.First.Mute == z.Second.Mute && z.First.Playing == z.Second.Playing && z.First.On == z.Second.On && z.First.Hush == z.Second.Hush && z.First.Hint == z.Second.Hint && z.First.Mine?.Sure == z.Second.Mine?.Sure); _rows = l; if (!same) Tell();
     }
+    /// <summary>The size of what a layer shows now, or nothing when it is see-through.</summary>
+    string _hush = ""; /// <summary>A webcam that starts or stops can uncover what is behind it, and its sound follows.</summary>
+    public void Look() { var h = string.Join("|", Scene.Pics.Where(p => p.Kind == "camera" && p.Sound != "").Select(c => c.Name + (c.Show ? Scene.Covered(c, Shape, _e?.Board.Ratio ?? _look?.Ratio ?? 16 / 9.0) : "-"))); if (h == _hush) return; _hush = h; Refresh(); }
+    static (double, double)? Shape(Layer l) => l.Kind == "display" ? (0, 0) : Cams.Get(l) is { Live: true } c ? (c.W, c.H) : null;
     IEnumerable<(string, int, float, Func<(IAudioClient?, int, string)>)> Wants()
     {
         foreach (var r in _rows)
         {
-            if (r.Track == "out") continue; int t = _t.IndexOf(r.Track); float g = r.Factor; switch (r.Kind) { case "app": foreach (int p in r.Roots) yield return ($"{r.Key}>{p}", t, g, () => Audio.Program(p)); break; case "mic": { var id = r.Path; yield return ("mic:>" + id, t, g, () => Audio.Mic(id)); break; } case "pc": yield return ("pc:>", t, g, () => Audio.Output(null)); break; default: { var id = SoundOf(r.Of!); if (id != "") yield return (r.Key + ">" + id, t, g, () => Audio.Mic(id)); break; } }
+            if (!r.Heard) continue; int t = _t.IndexOf(r.Track); float g = r.Factor; switch (r.Kind) { case "app": foreach (int p in r.Roots) yield return ($"{r.Key}>{p}", t, g, () => Audio.Program(p)); break; case "mic": { var id = r.Path; yield return ("mic:>" + id, t, g, () => Audio.Mic(id)); break; } case "pc": yield return ("pc:>", t, g, () => Audio.Output(null)); break; default: { var id = SoundOf(r.Of!); if (id != "") yield return (r.Key + ">" + id, t, g, () => Audio.Mic(id)); break; } }
         }
     }
     /// <summary>The sound input that goes with a capture card, found by the words their names share.</summary>
@@ -157,10 +173,10 @@ public sealed class Deck : IDisposable
             bool on = _watched || _e is not null; if (!on) { Finder.Quiet(); _ear?.Stop(); _ear = null; _earKey = ""; _nudge.WaitOne(2000); continue; } bool now = _nudge.WaitOne(_watched ? 33 : 400); try
             {
                 if (Win.Now - look > 15_000_000) { look = Win.Now; var w = Scene.Display is { Mode: "window", Exe: not "" } d ? Win.Find(d.Exe) : Finder.Game(_rules); Game = w?.Name ?? ""; _apps = Finder.Look(_rules, w?.Exe); now = true; } if (now) Build(); var e = _e; if (now && e is { T0: not 0 }) e.SetSources(Wants());
-                if (!_watched) continue; if (e is { Ready: true }) { _ear?.Stop(); _ear = null; _earKey = ""; var s = e.Sources; foreach (var r in _rows) { float v = 0; string why = ""; foreach (var f in s) if (f.Key.StartsWith(r.Key + ">")) { v = Math.Max(v, f.Peak); r.Clip = Math.Max(r.Clip, f.Clip); why = f.S.Problem; } r.Level = v; r.Problem = r.Kind == "app" ? "" : why; } }
+                if (!_watched) continue; if (e is { Ready: true }) { _ear?.Stop(); _ear = null; _earKey = ""; var s = e.Sources; foreach (var r in _rows) { float v = 0; string why = ""; foreach (var f in s) if (f.Key.StartsWith(r.Key + ">")) { v = Math.Max(v, f.Peak); r.Clip = Math.Max(r.Clip, f.Clip); why = f.S.Problem; } r.Level = v; r.Problem = r.Kind == "app" ? "" : why; } var lv = _rows.Exists(r => r.Kind == "app" && !r.Heard) ? Finder.Levels() : null; if (lv is not null) foreach (var r in _rows) if (r.Kind == "app" && !r.Heard) Level(r, lv.GetValueOrDefault(r.Key)); }
                 else
                 {
-                    var lv = Finder.Levels(); foreach (var r in _rows) if (r.Kind == "app") Level(r, lv.GetValueOrDefault(r.Key)); var m = _rows.FirstOrDefault(r => r.Kind == "mic"); string k = m is null || m.Track == "out" ? "" : m.Path + "!"; if (k != _earKey) { _ear?.Stop(); _ear = k == "" ? null : new(k, _earAt = Win.Now, () => Audio.Mic(k[..^1])); _earDone = 0; _earKey = k; }
+                    var lv = Finder.Levels(); foreach (var r in _rows) if (r.Kind == "app") Level(r, lv.GetValueOrDefault(r.Key)); var m = _rows.FirstOrDefault(r => r.Kind == "mic"); string k = m is null || !m.Heard ? "" : m.Path + "!"; if (k != _earKey) { _ear?.Stop(); _ear = k == "" ? null : new(k, _earAt = Win.Now, () => Audio.Mic(k[..^1])); _earDone = 0; _earKey = k; }
                     if (_ear is { } q && m is not null) { long till = (long)((Win.Now - _earAt) * (Source.Hz / 1e7)) - Source.Hz / 20; var b = new float[960]; float pk = 0; if (till - _earDone > Source.Hz) _earDone = till - 480; while (till - _earDone >= 480) { q.Take(_earDone, 480, b); _earDone += 480; foreach (var x in b) pk = Math.Max(pk, Math.Abs(x)); } Level(m, pk); m.Problem = q.Problem; }
                 }
             }
@@ -169,12 +185,18 @@ public sealed class Deck : IDisposable
         Finder.Quiet(); _ear?.Stop();
     }
     long _earAt, _earDone; static void Level(Row r, float v) { v *= r.Factor; if (v > 1) r.Clip = Win.Now; r.Level = v; }
-    Voice Mine(Row r) { var v = Known(r.Key, r.Name); if (v is null) S.Voices.Add(v = new()); v.Key = r.Key; v.Name = r.Name; return v; }
+    Voice Mine(Row r) { var v = Known(r.Key, r.Name); if (v is null) S.Voices.Add(v = new()); if (v.Key != "" && v.Key != r.Key) foreach (var s in S.Scenes) for (int i = 0; i < s.In.Count; i++) if (s.In[i] == v.Key) s.In[i] = r.Key; v.Key = r.Key; v.Name = r.Name; return v; }
     void Kept() { S.Save(); Build(); _nudge.Set(); Tell(); }
     /// <summary>Send a program's sound to a track, and remember that.</summary>
-    public void Send(Row r, string track) { var v = Mine(r); v.Track = track; v.Sure = true; Kept(); }
-    /// <summary>Agree with what was suggested. Music gets its own track the first time.</summary>
-    public void Agree(Row r) { if (r.Hint == "music" && !Has("music") && r.Mine?.Track is null or "") { if (Scene.Sounds.Count < Scene.Most && !_rec) AddTrack("music", "Music", "#7F9CF5"); else { Send(r, "mix"); return; } } Send(r, r.Mine is { Track: not "" } m ? m.Track : r.Hint); }
+    public void Send(Row r, string track) { var v = Mine(r); v.Track = track; v.Sure = true; if (track == "out") Scene.In.Remove(v.Key); else if (!Scene.In.Contains(v.Key)) Scene.In.Add(v.Key); Kept(); }
+    /// <summary>The name of the track a row would go to, and its color.</summary>
+    public (string name, string color) Offer(Row r) => Scene.Sounds.Find(t => t.Id == r.Hint) is { } t ? (t.Name, t.Color) : Room && Scene.Usual.FirstOrDefault(u => u.id == r.Hint) is { id: not null } u ? (u.name, u.color) : ("Full Mix", "#8A93A3"); bool Room => Scene.Sounds.Count < Scene.Most && !_rec;
+    /// <summary>Add its sound the way it was suggested. The track is made if it isn't there yet.</summary>
+    public void Agree(Row r) => Put(r, r.Hint);
+    /// <summary>Add it to one of the usual tracks, which is made if it isn't there yet, or to one that exists.</summary>
+    public void Put(Row r, string track) { if (!Has(track)) { if (Room && Scene.Usual.FirstOrDefault(u => u.id == track) is { id: not null } u) AddTrack(u.id, u.name, u.color); else track = "mix"; } Send(r, track); }
+    /// <summary>A capture card was added. Its sound comes along.</summary>
+    public void With(Layer l) { if (l.Sound != "") Put(new() { Key = "dev:" + l.Device, Name = l.Name, Kind = "device", Of = l }, "game"); }
     public Track AddTrack(string id, string name, string color) { var t = new Track { Name = name, Color = color }; if (id != "") t.Id = id; Scene.Sounds.Add(t); Update(); return t; }
     public void SetGain(Row r, double db, bool save = true) { var v = Mine(r); v.Gain = Math.Clamp(Math.Round(db, 1), MinGain, MaxGain); r.Gain = v.Gain; if (save) Kept(); else { Build(); _nudge.Set(); } } public void SetMute(Row r, bool on) { Mine(r).Mute = on; Kept(); }
     public void Refresh() { Build(); _nudge.Set(); }

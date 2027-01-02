@@ -38,12 +38,12 @@ public partial class MainWindow
     }
 
     // ------------------------------------------------------------ YouTube / TikTok
-    readonly TextBlock _hint = new() { FontSize = 11.5, Margin = new Thickness(2, 0, 0, 7) };
+    readonly TextBlock _hint = new() { FontSize = 12.5, Margin = new Thickness(2, 0, 0, 7) };
     const string YtA = "#FF5A4F", YtB = "#D3123E", TtA = "#25D9E8", TtB = "#F0336B";
     static StackPanel Stack(string icon, string title, string sub, string a, string b, double size)
     {
         var s = new StackPanel(); var i = Ui.Badge(icon, a, b, size); i.HorizontalAlignment = HorizontalAlignment.Center; s.Children.Add(i); s.Children.Add(new TextBlock { Text = title, FontSize = 14.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0) });
-        if (sub.Length > 0) s.Children.Add(new TextBlock { Text = sub, FontSize = 11, Foreground = Ui.R("Dim"), HorizontalAlignment = HorizontalAlignment.Center }); return s;
+        if (sub.Length > 0) s.Children.Add(new TextBlock { Text = sub, FontSize = 12.5, Foreground = Ui.R("Dim"), HorizontalAlignment = HorizontalAlignment.Center }); return s;
     }
     void SetVertical(bool on) { if (_p.Vertical == on) { BuildProps(); return; } _p.Vertical = on; Commit(); Say(on ? "Showing it as a TikTok / Short" : "Showing it as a YouTube video"); }
     void Render(string preset) { StopRecording(); if (!Full) { Say(Nothing); return; } Eng?.Pause(); AskRender(_p, Line.Range, preset); }
@@ -201,7 +201,7 @@ public partial class MainWindow
         while (_p.TrackOn.Count < Line.Lanes) _p.TrackOn.Add(false); while (_p.TrackVol.Count < Line.Lanes) _p.TrackVol.Add(1);
         for (int k = 0; k < Line.Lanes; k++)
         {
-            int i = k; var d = new DockPanel { Height = Line.LaneH(i), LastChildFill = true }; var b = TrackButton(i, LabelFor(rec, i), _p.TrackOn[i] && i < have, i < have, () => ToggleLane(i)); if (i < have) b.ToolTip = $"{LabelFor(rec, i)}  (Shift + {i + 1})"; b.Padding = new Thickness(7, 1, 7, 1); b.FontSize = 11.5; b.VerticalAlignment = VerticalAlignment.Center; b.Margin = new Thickness(5, 0, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 104; b.HorizontalContentAlignment = HorizontalAlignment.Left;
+            int i = k; var d = new DockPanel { Height = Line.LaneH(i), LastChildFill = true }; var b = TrackButton(i, LabelFor(rec, i), _p.TrackOn[i] && i < have, i < have, () => ToggleLane(i)); if (i < have) b.ToolTip = $"{LabelFor(rec, i)}  (Shift + {i + 1})"; b.Padding = new Thickness(7, 1, 7, 1); b.FontSize = 12.5; b.VerticalAlignment = VerticalAlignment.Center; b.Margin = new Thickness(5, 0, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 104; b.HorizontalContentAlignment = HorizontalAlignment.Left;
             var s = new Slider { Style = (Style)FindResource("Thin"), Width = 62, Maximum = 2, Value = _p.TrackVol[i], ToolTip = $"{LabelFor(rec, i)} volume", IsEnabled = i < have, Opacity = _p.TrackOn[i] && i < have ? 1 : 0.35, Margin = new Thickness(0, 0, 8, 0) }; s.ValueChanged += (_, e) => { _p.TrackVol[i] = Math.Abs(e.NewValue - 1) < 0.06 ? 1 : e.NewValue; Eng?.RefreshLook(); Line.InvalidateVisual(); Soon("evolc", () => { _p.Edited = true; _h.Commit(_p); SaveProject(); }, 500); };
             DockPanel.SetDock(s, Dock.Right); d.Children.Add(s); d.Children.Add(b); Heads.Children.Add(d);
         }

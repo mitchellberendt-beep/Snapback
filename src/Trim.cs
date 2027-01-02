@@ -38,7 +38,7 @@ public partial class MainWindow
 
     void InitTrim()
     {
-        _trimBtn = new ToggleButton { Style = (Style)FindResource("Icon"), Content = "\uE8C6", ToolTip = "Trim this clip, without losing quality  (X)", Focusable = false }; _trimBtn.Click += (_, _) => ToggleTrim(); ClipBtns.Children.Insert(0, _trimBtn);
+        var tb = new StackPanel { Orientation = Orientation.Horizontal }; tb.Children.Add(new TextBlock { Text = "\uE8C6", FontFamily = Ui.Icons, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }); tb.Children.Add(new TextBlock { Text = "Trim", FontWeight = FontWeights.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center }); _trimBtn = new ToggleButton { Style = (Style)FindResource("Flat"), Background = Ui.R("OnG"), Content = tb, Padding = new Thickness(14, 7, 15, 8), ToolTip = "Cut off what you don't need, without losing quality  (X)" }; System.Windows.Automation.AutomationProperties.SetName(_trimBtn, "Trim"); _trimBtn.Click += (_, _) => ToggleTrim(); ClipBtns.Children.Insert(0, _trimBtn);
         _tl = new Timeline { Slim = true, AllowDrop = false, VerticalAlignment = VerticalAlignment.Top, Wave = _ => false }; _trimRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 6, 0, 2) };
         var s = new StackPanel(); s.Children.Add(new Border { Background = Ui.B("#1A202C"), BorderBrush = Ui.B("#6A8BBC"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(9), Padding = new Thickness(1), Child = _tl }); s.Children.Add(_trimRow);
         _trimBox = new Border { Child = s, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed }; var host = (Panel)Bar.Parent; host.Children.Insert(host.Children.IndexOf(Bar) + 1, _trimBox);

@@ -128,7 +128,7 @@ public partial class MainWindow
     {
         var g = new UniformGrid { Columns = _box == Props || _box == _cwBox ? Math.Clamp((int)((_box.ActualWidth > 0 ? _box.ActualWidth : 560) / 80), 2, 8) : 3, Margin = new Thickness(-2, 2, -2, 0) }; foreach (var it in l)
         {
-            var (icon, name, a, b, on, tip) = f(it); var s = new StackPanel(); var i = Ui.Badge(icon, a, b, 30); i.HorizontalAlignment = HorizontalAlignment.Center; s.Children.Add(i); s.Children.Add(new TextBlock { Text = name, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+            var (icon, name, a, b, on, tip) = f(it); var s = new StackPanel(); var i = Ui.Badge(icon, a, b, 30); i.HorizontalAlignment = HorizontalAlignment.Center; s.Children.Add(i); s.Children.Add(new TextBlock { Text = name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
             var t = new ToggleButton { Style = (Style)FindResource("Flat"), Background = Ui.R("Card"), BorderBrush = Ui.R("CardLine"), BorderThickness = new Thickness(1), Content = s, IsChecked = on, Margin = new Thickness(2), Padding = new Thickness(1, 7, 1, 6), ToolTip = tip }; t.Click += (_, _) => { t.IsChecked = on; click(it); }; g.Children.Add(t);
         }
         _box.Children.Add(g); return g;

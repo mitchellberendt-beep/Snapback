@@ -9,7 +9,7 @@ namespace Snapback;
 
 public sealed class Settings
 {
-    public string LibraryRoot { get; set; } = Setup.ObsFolder() ?? Trial.Folder("Clips", Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+    public string LibraryRoot { get; set; } = Trial.Folder("Clips", Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
     public string RenderRoot { get; set; } = Trial.Folder("Exports", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Snapback"));
     public string ScreenshotFolder { get; set; } = Trial.Folder("Screenshots", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots"));
     public List<string> TrackLabels { get; set; } = ["Full Mix", "Track 2", "Track 3", "Track 4", "Track 5"];
@@ -55,7 +55,8 @@ public sealed class Settings
     public bool Animations { get; set; } = true;
     /// <summary>The colour theme. Empty is the standard look, "custom" uses the two colours below.</summary>
     public string Theme { get; set; } = ""; public string ThemeBg { get; set; } = "#0A0E17"; public string ThemeAccent { get; set; } = "#4FB3D9";
-    public bool RecentGames { get; set; } = true;
+    public bool RecentGames { get; set; } /// <summary>The strips of recent games made way for Recently captured once. They can be switched on again.</summary>
+    public bool StripsGone { get; set; }
     /// <summary>Show where TikTok's own buttons and captions will cover the picture.</summary>
     public bool SafeZone { get; set; } = true;
     /// <summary>How the TikTok preview in View frames a clip.</summary>
@@ -71,7 +72,7 @@ public sealed class Settings
 
     static readonly string File_ = Paths.In("settings.json");
     public static Settings Current { get; private set; } = Load();
-    static Settings Load() { var have = Json.Read<Settings>(File_); FirstRun = have is null; var s = have ?? new() { TourDue = true }; if (!s.FunnyGone) { s.Marks.RemoveAll(m => m == "Funny"); s.FunnyGone = true; } if (!s.AudioMoved) { if (s.AudioFolder == Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)) s.AudioFolder = Downloads; s.AudioMoved = true; } s.TagUsed = new(s.TagUsed, StringComparer.OrdinalIgnoreCase); s.TagKinds = new(s.TagKinds, StringComparer.OrdinalIgnoreCase); s.GameFolders = new(s.GameFolders, StringComparer.OrdinalIgnoreCase); return s; }
+    static Settings Load() { var have = Json.Read<Settings>(File_); FirstRun = have is null; var s = have ?? new() { TourDue = true }; if (!s.FunnyGone) { s.Marks.RemoveAll(m => m == "Funny"); s.FunnyGone = true; } if (!s.StripsGone) { s.RecentGames = false; s.StripsGone = true; } if (!s.AudioMoved) { if (s.AudioFolder == Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)) s.AudioFolder = Downloads; s.AudioMoved = true; } s.TagUsed = new(s.TagUsed, StringComparer.OrdinalIgnoreCase); s.TagKinds = new(s.TagKinds, StringComparer.OrdinalIgnoreCase); s.GameFolders = new(s.GameFolders, StringComparer.OrdinalIgnoreCase); return s; }
     public void Save() => Json.Write(File_, this);
 }
 
@@ -109,6 +110,8 @@ public sealed class ClipRecord
     [System.Text.Json.Serialization.JsonIgnore] public string? Played => Tag is "" ? null : Tag ?? Game;
     public bool Favorite { get; set; }
     public Dictionary<int, string>? Labels { get; set; }
+    /// <summary>When Snapback captured it, and the title of the game that was open then. Zero for clips from anywhere else.</summary>
+    public long Captured { get; set; } public string? Title { get; set; }
 }
 
 /// <summary>
@@ -163,6 +166,36 @@ public sealed class Library
     void QueueSave() { (_save ??= new Timer(_ => Flush())).Change(800, Timeout.Infinite); }
     public void Flush() { List<ClipRecord> l; lock (_l) l = _byId.Values.ToList(); lock (_file) Json.Write(_file, l); }
     public List<ClipRecord> All() { lock (_l) return _byId.Values.ToList(); }
+    // ---- what Snapback captured itself
+    static readonly Regex Made = new(@"^(.+) (\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d)(?: \(\d+\)|_\d+)?\.\w+$", RegexOptions.Compiled);
+    /// <summary>Clips from before this was written down are known by the name Snapback gave them.</summary>
+    static DateTime? CaughtAt(ClipRecord r)
+    {
+        if (r.Captured > 0) return new DateTime(r.Captured); if (r.Labels is null || r.Names.Count == 0 || Made.Match(r.Names[0]) is not { Success: true } m || !DateTime.TryParseExact(m.Groups[2].Value, "yyyy-MM-dd HH.mm.ss", null, System.Globalization.DateTimeStyles.None, out var t)) return null;
+        r.Captured = t.Ticks; if (m.Groups[1].Value is not ("Replay" or "Recording")) r.Title ??= m.Groups[1].Value; return t;
+    }
+    public const int RecentDays = 30, RecentLeast = 20;
+    /// <summary>Everything captured in the last month, newest first, wherever it is now. After a longer break, the newest few stay.</summary>
+    public List<(ClipRecord r, DateTime at)> Captures()
+    {
+        var all = All().Select(r => (r, at: CaughtAt(r))).Where(x => x.at is not null).Select(x => (x.r, at: x.at!.Value)).OrderByDescending(x => x.at); var l = new List<(ClipRecord, DateTime)>(); var old = DateTime.Today.AddDays(-RecentDays);
+        foreach (var x in all) { if (x.at < old && l.Count >= RecentLeast) break; if (File.Exists(x.r.Path) || Follow(x.r)) l.Add(x); } return l;
+    }
+    [DllImport("kernel32", SetLastError = true)] static extern SafeFileHandle OpenFileById(SafeFileHandle volume, ref FILEID id, uint access, uint share, IntPtr sec, uint flags); [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern uint GetFinalPathNameByHandleW(SafeFileHandle h, StringBuilder s, uint n, uint flags);
+    [StructLayout(LayoutKind.Explicit, Size = 24)] struct FILEID { [FieldOffset(0)] public uint size; [FieldOffset(4)] public int type; [FieldOffset(8)] public long id; }
+    readonly HashSet<string> _lost = [];
+    /// <summary>A clip that was moved in File Explorer is found again through the number Windows gave it, as long as it stayed on the same drive.</summary>
+    bool Follow(ClipRecord r)
+    {
+        var p = r.Id.Split('-'); if (p.Length != 2 || !long.TryParse(p[1], System.Globalization.NumberStyles.HexNumber, null, out long id) || Path.GetPathRoot(r.Path) is not { Length: > 0 } root) return false; lock (_lost) if (_lost.Contains(r.Id)) return false;
+        string? at = null; try
+        {
+            using var v = CreateFileW(root, 0x80, 7, 0, 3, 0x02000000, 0); if (v.IsInvalid) return false; var f = new FILEID { size = 24, id = id }; using var h = OpenFileById(v, ref f, 0x80, 7, 0, 0x02000000);
+            if (!h.IsInvalid) { var s = new StringBuilder(1024); if (GetFinalPathNameByHandleW(h, s, 1024, 0) is > 0 and < 1024) at = s.ToString().Replace(@"\\?\", ""); }
+        }
+        catch (Exception e) { Log.Write("follow: " + e.Message); }
+        if (at is null || at.Contains("$Recycle.Bin", StringComparison.OrdinalIgnoreCase) || !Paths.IsVideo(at) || Identify(at) is not { } k || k.id != r.Id || k.created != r.Created) { lock (_lost) _lost.Add(r.Id); return false; } Get(at); return true;
+    }
     public List<ClipRecord> Favorites() { lock (_l) return _byId.Values.Where(r => r.Favorite && File.Exists(r.Path)).OrderByDescending(r => r.Created).ToList(); }
 
     static readonly Regex Tag = new(@"^(.+?)__", RegexOptions.Compiled);

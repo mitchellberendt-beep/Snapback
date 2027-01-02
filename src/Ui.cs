@@ -41,7 +41,7 @@ public static class Ui
     public static Window Dialog(Window owner, string title, double width)
     {
         var w = new Window { Owner = owner, Title = title, Width = width, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.CanResize, MinWidth = width * 0.75, MinHeight = 170, MaxHeight = SystemParameters.WorkArea.Height, FontFamily = Caps.Font, ShowInTaskbar = false, Background = R("Bg"), Foreground = R("Fg") };
-        w.SourceInitialized += (_, _) => { DarkTitle(w); if (w.Content is FrameworkElement c and not ScrollViewer) { w.Content = null; w.Content = new ScrollViewer { Content = c, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; } }; w.Loaded += (_, _) => Motion.In(w.Content as FrameworkElement, 0, 10, 140); w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) w.Close(); }; return w;
+        w.SourceInitialized += (_, _) => { DarkTitle(w); if (w.Content is FrameworkElement { Tag: not "pinned" } c and not ScrollViewer) { w.Content = null; w.Content = new ScrollViewer { Content = c, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; } }; w.Loaded += (_, _) => Motion.In(w.Content as FrameworkElement, 0, 10, 140); w.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) w.Close(); }; return w;
     }
     public static Button Btn(string text, Action a, bool primary = false) { var b = new Button { Content = text, Style = (Style)Application.Current.Resources[primary ? "Primary" : "Flat"], Margin = new Thickness(6, 0, 0, 0) }; if (!primary) b.Background = R("Raised"); b.Click += (_, _) => a(); return b; }
     static readonly Dictionary<string, Brush> _badge = new();
@@ -55,7 +55,7 @@ public static class Ui
     {
         var s = new StackPanel { Orientation = Orientation.Horizontal }; var b = Badge(icon, from, to, size); b.Margin = new Thickness(0, 0, 8, 0); s.Children.Add(b); s.Children.Add(new TextBlock { Text = text, FontSize = font, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center }); return s;
     }
-    public static TextBlock Text(string s, bool dim = false, double size = 13) => new() { Text = s, Foreground = R(dim ? "Dim" : "Fg"), FontSize = size, TextWrapping = TextWrapping.Wrap };
+    public static TextBlock Text(string s, bool dim = false, double size = 14) => new() { Text = s, Foreground = R(dim ? "Dim" : "Fg"), FontSize = Math.Max(12.5, size), TextWrapping = TextWrapping.Wrap };
 
     /// <summary>Ask for a line of text. Returns null if cancelled.</summary>
     public static string? Ask(Window owner, string title, string label, string value)

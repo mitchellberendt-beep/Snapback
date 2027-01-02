@@ -63,10 +63,10 @@ public static class Theme
         int chroma = Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B)); bool grey = chroma < 14 || chroma <= 72 && h is >= 195 and <= 242; Color r;
         if (grey)
         {
-            double t = (l - 0.065) / 0.855; if (t < 0) { if (a < 255) return IsLight ? Color.FromArgb((byte)(a * 0.18), 0, 0, 0) : c; r = Mix(Bg, IsLight ? Colors.White : Colors.Black, Math.Min(1, -t * 9)); }
+            double t = (l - 0.065) / 0.855; if (IsLight && t is > 0 and < 0.6) t = t < 0.3 ? t * 0.62 : 0.186 + (t - 0.3) * 1.38; if (t < 0) { if (a < 255) return IsLight ? Color.FromArgb((byte)(a * 0.18), 0, 0, 0) : c; r = Mix(Bg, IsLight ? Colors.White : Colors.Black, Math.Min(1, -t * 9)); }
             else { r = Mix(Bg, Fg, Math.Min(1, t)); if (t < 0.6) r = Mix(r, Accent, 0.05); if (t > 0.6 && a == 255) r = Nudge(r, Fg, Bg, 4.6); } return Color.FromArgb(a, r.R, r.G, r.B);
         }
-        if (a < 255) return c; if (l < 0.25) return Mix(Bg, FromHsl(h, 0.7, 0.5), 0.2); return Nudge(c, Fg, Bg, 3.2);
+        if (a < 255) return c; if (l < 0.25) return Mix(Bg, FromHsl(h, 0.7, 0.5), 0.2); return Nudge(c, Fg, Bg, l > 0.66 ? 5.8 : 3.2); // the pale ones are used for words
     }
     /// <summary>One of the standard blues, moved to the accent. The step between two blues becomes the same step between two accents.</summary>
     static Color Blue(Color c) { var (h, s, l) = Hsl(c); var (ah, a_s, al) = Hsl(Accent); return FromHsl((ah + (h - 197) * 0.8 + 360) % 360, Math.Clamp(s * a_s / 0.64, 0, 1), Math.Clamp(l + (al - 0.58) * 0.7, 0.05, 0.95)); }

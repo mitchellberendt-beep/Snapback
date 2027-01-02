@@ -19,7 +19,7 @@ public sealed unsafe class Board : IDisposable
     /// <summary>OBS's "SDR White Level". This PC's OBS has 300, which is also what OBS starts with.</summary>
     public const double ObsWhite = 300;
     nint _dev, _ctx, _out, _dup, _src, _srcView, _y, _uv, _yView, _uvView, _cs, _cs2, _cb, _p, _pView; readonly nint[] _sy = new nint[Deep], _suv = new nint[Deep], _sp = new nint[2]; const int Deep = 5; uint _fmt; int _tw, _th, _rot; double _white = 80; readonly string _id; readonly Shot? _shot; readonly bool _obs;
-    public int W, H, PW, PH; readonly int _fps; volatile bool _stop; public long T0, Frames, Repeats, Late; public double LongestGapMs; public long Gaps; public string Problem = ""; volatile Layer[] _lay;
+    public double Ratio => W / (double)Math.Max(1, H); public int W, H, PW, PH; readonly int _fps; volatile bool _stop; public long T0, Frames, Repeats, Late; public double LongestGapMs; public long Gaps; public string Problem = ""; volatile Layer[] _lay;
     /// <summary>Gets the small picture for the Capture tab, as long as somebody is looking.</summary>
     public Action<byte[], int, int>? Seen; public volatile bool Watched;
 

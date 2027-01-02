@@ -73,7 +73,7 @@ public partial class MainWindow
     void LitPanel(Action<string> head)
     {
         var r = Line.Range!.Value; var under = Under(); var music = UnderMusic(); bool any = under.Count > 0, some = any || music.Count > 0; static string Pc(double v) => v <= 0.001 ? "Muted" : $"{v * 100:0}%";
-        var top = new DockPanel(); var x = new Button { Style = (Style)FindResource("Icon"), Content = "\uE711", FontSize = 11, ToolTip = "Clear the highlight  (Esc)", Padding = new Thickness(6) }; x.Click += (_, _) => Light(null); DockPanel.SetDock(x, Dock.Right); top.Children.Add(x);
+        var top = new DockPanel(); var x = new Button { Style = (Style)FindResource("Icon"), Content = "\uE711", FontSize = 12.5, ToolTip = "Clear the highlight  (Esc)", Padding = new Thickness(6) }; x.Click += (_, _) => Light(null); DockPanel.SetDock(x, Dock.Right); top.Children.Add(x);
         var t = Ui.Text($"Highlighted part  ·  {Ui.Time(r.b - r.a, true)}", false, 15); t.FontWeight = FontWeights.SemiBold; t.VerticalAlignment = VerticalAlignment.Center; t.Foreground = Ui.B("#F2C14E"); top.Children.Add(t); Props.Children.Add(top);
         ButtonBase B(Panel to, string icon, string text, string tip, Action a, bool on = true, bool? check = null)
         {

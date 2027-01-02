@@ -12,6 +12,7 @@
 3. In the Windows page that opens, set **.mp4** to Snapback.
 
 ## Watching
+- **Recently captured**, above the list, has every clip Snapback recorded, newest first and grouped by day, wherever the files are now. **Clips** has your folders and **Rendered Projects** has your finished videos.
 - Click a folder or clip in the list to open it. On the Edit tab, double-click a clip or drag it to add it to the timeline. Double-click a clip's name to rename it. Click the video to pause, double-click it for full screen.
 - The buttons under the video are the audio tracks. Every clip starts on Full Mix. Right-click one to rename it.
 - Only the audio tracks a clip really has are listed. To switch your voice, the game and chat separately, the clip has to be recorded that way: see **Separate voice, game and chat in OBS** below.
@@ -24,7 +25,7 @@
 - The small YouTube and TikTok buttons show the clip wide or tall. Point at the TikTok one for framing, size, position, blur and the safe zone. It only changes what you see, and carries over when the clip goes to Edit. **V** switches, **Shift+V** opens the options.
 
 ## Trim a clip for good
-1. Open the clip in **View** and press **X**, or click the scissors under the video.
+1. Open the clip in **View** and click **Trim** under the video, or press **X**.
 2. Cut it like in Edit: **S** splits, **Delete** removes a piece, and you can drag the ends. **Ctrl+Z** undoes. Playing skips what you removed.
 3. Click **Trim and replace**. The trimmed clip keeps the name, place, tag and star, and every sound track stays separate with its name.
 
@@ -99,28 +100,37 @@
 ## Capture: save and record your games
 Everything here stays on this PC. Nothing is sent anywhere.
 
+**Set it up in a minute**
+1. Open **Capture** and click what you want to record: your whole screen, a game window, or a webcam or capture card. Nothing is recorded until you start it.
+2. On the right, click **Add** beside each sound you want in your clips. Snapback suggests a track, and you can pick another one first.
+3. Click **Set shortcut** and press the keys you like. No shortcuts are set to begin with, and a yellow one still needs keys. The buttons work without them.
+
+To begin again with an empty scene, use **Start capture setup over** in Settings.
+
 **Instant replay**
 - Turn on **Instant replay** at the bottom left of the **Capture** tab. Snapback then keeps the last few minutes in memory, also when its window is closed. What you don't save is deleted.
-- Press a shortcut to save the last moments: **Ctrl+Shift+F9** for 30 seconds, **Ctrl+Shift+F10** for 1 minute and **Ctrl+Shift+F11** for 3 minutes. Click a length or a shortcut in the tab to change it. Yellow means another program already uses those keys.
-- It records your whole screen and your microphone, so messages and anything else on screen can end up in a clip. Mute the microphone in the **Audio Mixer** if you don't want it.
+- Click **Save now**, or press the shortcut you set, to save the last 30 seconds, 1 minute or 3 minutes. Click a length or a shortcut to change it. Keys that turn yellow are used by another program, so pick others.
+- With your whole screen added, messages and anything else on it can end up in a clip. Your microphone is only recorded if you add it.
 
 **Recording**
-- **Start recording**, or **Ctrl+Shift+F12**, records until you stop it. Replay pauses while you record and comes back on afterwards.
-- Clips and recordings go to your clips folder, or to the game's own folder there if it has one, and show up in **View** straight away.
+- **Start recording**, or its shortcut, records until you stop it. Replay pauses while you record and comes back on afterwards.
+- Clips and recordings go to your clips folder, or to the game's own folder there if it has one, and show up under **Recently captured** in **View** straight away.
 
 **While Snapback is closed**
 - With replay or a recording on, closing the window keeps Snapback running by the clock. A **red dot** on its icon means it is recording. A **blue arrow** means replay is on.
 - Right-click that icon to save, stop or quit.
 
 **What is recorded**
-- **Display** is your whole screen. Click it to pick another monitor or only the game's window, and to show or hide the mouse pointer.
-- **+ Add** puts a webcam or capture card on top. Drag it on the picture, resize it at the corners, or click **Full screen**. **Fit** shows all of it and **Fill** leaves no empty edges. When a device sends no picture, you see the layer behind it.
-- Lower layers in the list are in front.
+- **Display** is your whole screen or a game window. Click it to pick another monitor or only the game's window, and to show or hide the mouse pointer.
+- **+ Add** puts another layer, such as a webcam or capture card, in front. Drag it on the picture, resize it at the corners, or click **Full screen**. **Fit** shows all of it and **Fill** leaves no empty edges. When a device sends no picture, you see the layer behind it.
+- The top layer in the list is in front. Drag a layer up or down to change that.
+- A capture card or webcam that is completely covered by another layer, or hidden, goes silent by itself. Its row in the Audio Mixer says so, and the sound comes back when you can see it again.
 - **Scenes** are different setups, such as one with your webcam and one without. Right-click a scene to rename, copy or delete it.
 
 **Audio Mixer and sound tracks**
-- Each app that makes sound gets its own row. Snapback suggests a track. Click **Confirm** once, or pick another track, and it remembers the app, whichever game you play.
-- An app it isn't sure about goes only into the **Full Mix** until you confirm it.
+- Each app that makes sound gets its own row. Click **Add** once and Snapback remembers the app. Only sounds you added are recorded.
+- Once you have added one game, the next game you play goes to the same track by itself.
+- To take a sound out again, open the menu with its track name and pick **Take it out of the recording**.
 - The slider goes from -30 to +20 dB. It changes the recording, not what you hear. The speaker button mutes an app in the recording.
 - In the meters, green is fine, yellow is loud and red is nearly too loud. If the light at the end comes on, the sound was cut off, so turn that slider down.
 - The tracks are in the saved clip with the same names and order. Track 1 is always the **Full Mix**.
@@ -219,9 +229,10 @@ The **Render** section is at the bottom right in Edit. Each button opens the ren
 The keyboard icon, top right, lists every shortcut.
 
 ## The file list
-- Folders are sorted by their newest clip.
+- **Recently captured** shows what Snapback recorded in the last 30 days, and always at least the newest 20 clips. It still finds a clip that you move to another folder on the same drive. The game's name is on the second line.
+- **Clips** shows your folders, sorted by their newest clip. Clips that aren't in a folder and aren't under Recently captured are listed below them.
 - Open a clip from a new folder and Snapback offers to make that folder the default. All default folders are in Settings.
-- The rows on top are your most recent games, newest clip on the left. Scroll them with the mouse wheel or the arrows. Turn them off in the **...** menu.
+- Rows with your most recent games can be turned on in the **...** menu.
 - Folders use the same icons you set in Windows File Explorer.
 
 ## Updates

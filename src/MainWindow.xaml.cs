@@ -324,7 +324,7 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------ keyboard
     void OnKey(object _, KeyEventArgs e)
     {
-        if (Keyboard.FocusedElement is TextBox) return; var k = e.Key == Key.System ? e.SystemKey : e.Key; if (_tour is { } tr && k == Key.Escape) { e.Handled = true; tr.End(false); return; } bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt); if (alt) return; e.Handled = true; if (k == Key.R && e.IsRepeat) return; if (ctrl && k is Key.D0 or Key.NumPad0 && ctrl) { (Editing ? _ze : _zv).Reset(); return; }
+        if (Keyboard.FocusedElement is TextBox) return; var k = e.Key == Key.System ? e.SystemKey : e.Key; if (_tour is { } tr && k == Key.Escape) { e.Handled = true; tr.End(false); return; } bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt); if (alt || !ctrl && (k == Key.Tab || Pill.Takes(k))) return; if (k == Key.Escape && Keyboard.FocusedElement is Control fc && Pill.GetKeys(fc)) Refocus(); e.Handled = true; if (k == Key.R && e.IsRepeat) return; if (ctrl && k is Key.D0 or Key.NumPad0 && ctrl) { (Editing ? _ze : _zv).Reset(); return; }
         if (_queueOn) { if (k == Key.Escape) LeaveQueue(); else if (ctrl && k == Key.Tab) NextTab(); else if (ctrl && k == Key.E) Export_Click(this, e); else e.Handled = false; return; } // nothing here may touch the clip underneath
         if (Trimming && TrimKey(k, ctrl)) return;
         if (ctrl)
