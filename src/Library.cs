@@ -39,7 +39,8 @@ public sealed class Settings
     public bool OfferFolders { get; set; } = true; public List<string> OfferedFolders { get; set; } = [];
     /// <summary>True the very first time someone opens Snapback.</summary>
     /// <summary>The tour is waiting. Only set for someone who has never opened Snapback before.</summary>
-    public bool TourDue { get; set; } public bool CheckUpdates { get; set; } = true;
+    public bool TourDue { get; set; } /// <summary>The question about the default video player was asked.</summary>
+    public bool AskedPlayer { get; set; } public bool CheckUpdates { get; set; } = true;
     [System.Text.Json.Serialization.JsonIgnore] public static bool FirstRun { get; private set; }
     public double Volume { get; set; } = 1;
     /// <summary>The microphone for voice recording. Empty means the one Windows uses. The name is kept to say which one is missing.</summary>

@@ -11,7 +11,7 @@
     <RootNamespace>Snapback</RootNamespace>
     <Product>Snapback</Product>
     <AssemblyTitle>Snapback</AssemblyTitle>
-    <Version>1.6.0</Version>
+    <Version>1.6.1</Version>
     <!-- The GitHub project updates come from, as owner/name. Empty means no updates. -->
     <UpdateRepo>mitchellberendt-beep/Snapback</UpdateRepo>
     <AppHostDotNetSearch>AppRelative;Global</AppHostDotNetSearch>

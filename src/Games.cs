@@ -33,6 +33,8 @@ public static class Games
 
     /// <summary>The usual name of a game, squeezed to letters and numbers: "2k24" and "NBA 2K25" are both "nba2k".</summary>
     public static string Id(string name) => Known.TryGetValue(Norm(name), out var x) ? Norm(x.name) : Norm(name);
+    /// <summary>The game on the list that a program's name stands for, or nothing. "Rematch Demo" still counts as Rematch, but a short name has to be the same.</summary>
+    public static string? Match(string name) { var n = Norm(name); if (n == "" || n == "other") return null; if (Known.TryGetValue(n, out var x)) return x.name; var k = Known.Keys.Where(k => k.Length >= 7 && n.StartsWith(k)).MaxBy(k => k.Length); return k is null ? null : Known[k].name; }
     public static GameKind? KindOrNull(string name) { lock (L) { string? k = Settings.Current.TagKinds.TryGetValue(name, out var own) ? own : Known.TryGetValue(Norm(name), out var x) ? x.kind : null; return Kinds.FirstOrDefault(v => v.Name == k); } }
     public static GameKind Kind(string name) => KindOrNull(name) ?? Kinds[^1];
     static readonly object L = new(); static List<Entry>? _ranked; static Games() => Library.I.Changed += () => _ranked = null;

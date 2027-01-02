@@ -43,6 +43,7 @@ Record your games without a second app.
 
 - **Instant replay:** keeps the last few minutes in memory. Save one of three lengths that you choose, with **Save now** or your own shortcuts. None are set at first.
 - **On at the start, if you like:** Snapback asks once if replay should turn on each time it starts. It stays off unless you say yes.
+- **Starts with Windows, if you like:** it opens quietly by the clock, so replay is ready before your game is. This is off until you turn it on.
 - **Recording:** start it, and it runs until you stop it.
 - **Webcams and capture cards:** put them on top of your game at any size, up to full screen.
 - **Scenes:** keep different setups, such as one with your webcam and one without.
@@ -53,6 +54,8 @@ You pick what is recorded: your whole screen, or only the game's window. Nothing
 
 ## Audio Mixer
 - **A track for each app:** Snapback suggests one for your game, voice chat, music and microphone. You add each app once, and it remembers.
+- **Warns you about a silent game:** if the game you're playing makes sound that isn't recorded, a yellow bar lets you add it with one click.
+- **Tidy list:** hide the detected sounds once you're set up. Browsers and launchers are kept apart.
 - **Sliders and meters:** make an app louder or quieter in the recording without changing what you hear. Green is fine, yellow is loud, red is nearly too loud.
 - **Named tracks:** the tracks arrive in View and Edit with the same names, ready to switch on or off.
 

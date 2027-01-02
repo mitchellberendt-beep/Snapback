@@ -23,10 +23,11 @@ public partial class App : Application
         _mx = new Mutex(true, Name, out bool first);
         if (!first)
         {   // Already open: hand the clip to that window instead of starting a second player.
+            if (e.Args.Contains(Setup.Quietly)) { Watch.Why("started with Windows, but it was already open"); Shutdown(); return; }
             if (Trial.On && Older() is { } old) { MessageBox.Show($"An older copy of this trial is still running{(old ? "" : ", maybe only by the clock")}. Right-click its icon by the clock, choose Quit, then start this one again.", Trial.Title); Shutdown(); return; }
             try { using var c = new NamedPipeClientStream(".", Name, PipeDirection.Out); c.Connect(1500); using var w = new StreamWriter(c); w.WriteLine(e.Args.Length > 0 ? Path.GetFullPath(e.Args[0]) : ""); w.Flush(); Watch.Why("already open, handed over to that window"); Shutdown(); return; } catch { }
         }
-        var win = new MainWindow(e.Args.FirstOrDefault(File.Exists) is { } f ? Path.GetFullPath(f) : null); MainWindow = win; Watch.Listen(win); SessionEnding += (_, x) => x.Cancel = !win.EndSession(); win.Show();
+        var win = new MainWindow(e.Args.FirstOrDefault(File.Exists) is { } f ? Path.GetFullPath(f) : null); MainWindow = win; Watch.Listen(win); SessionEnding += (_, x) => x.Cancel = !win.EndSession(); if (e.Args.Contains(Setup.Quietly)) win.ShowQuietly(); else win.Show();
         _ = Task.Run(async () =>
         {
             while (true)

@@ -35,6 +35,13 @@ public static class FolderIcons
         try { var s = Application.GetResourceStream(new Uri($"pack://application:,,,/Snapback;component/games/{Games.Id(name)}.ico")); using var st = s.Stream; var b = new System.Windows.Media.Imaging.IconBitmapDecoder(st, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames.OrderBy(f => f.PixelWidth < 96 ? 10000 - f.PixelWidth : f.PixelWidth).First(); b.Freeze(); return b; }
         catch (System.IO.IOException) { return null; }
     }
+    static readonly Dictionary<string, ImageSource?> _games = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The icon of a game: the one on its clips folder, or else the one that comes with Snapback. The folder is read in the background, and later is called if that changes anything.</summary>
+    public static ImageSource? Game(string name, Action later)
+    {
+        if (name == "") return null; if (_games.TryGetValue(name, out var have)) return have; var main = Games.Match(name); var b = _games[name] = main is null ? null : Built(main); string id = Games.Id(main ?? name); if (Library.GameDirs().Find(d => Games.Id(System.IO.Path.GetFileName(d)) == id) is not { } dir || !Own(dir)) return b;
+        _ = Load(); return b; async Task Load() { try { if (await Get(dir) is { } i) { _games[name] = i; later(); } } catch (Exception e) { Log.Write("game icon: " + e.Message); } }
+    }
     static ImageSource? Read(string path, int size)
     {
         if (!Own(path) && Built(System.IO.Path.GetFileName(path.TrimEnd('\\'))) is { } mine) return mine;

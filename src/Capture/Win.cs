@@ -30,6 +30,8 @@ public static class Win
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Mon { public int Size; public Rect A, B; public int F; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; }
+    /// <summary>The monitor most of a window is on, by the same name Board uses.</summary>
+    public static string MonitorOf(nint h) { var m = new Mon { Size = Marshal.SizeOf<Mon>() }; return GetMonitorInfo(MonitorFromWindow(h, 2), ref m) ? m.Name : ""; }
     [DllImport("user32")] static extern nint MonitorFromWindow(nint h, int f); [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(nint m, ref Mon i); [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string n, int m, byte[] d);
     public delegate bool EnumProc(nint h, nint l); [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Entry { public int Size, Usage, Pid; public nint Heap; public int Module, Threads, Parent, Pri, Flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name; }

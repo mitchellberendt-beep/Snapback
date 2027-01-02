@@ -72,6 +72,7 @@ static class Work
         {
             foreach (var l in new[] { Menu, Desk }) if (Target(l).Equals(exe, StringComparison.OrdinalIgnoreCase)) try { File.Delete(l); } catch { }
             Action<string> tree = s => { try { Registry.CurrentUser.DeleteSubKeyTree(s, false); } catch { } }; tree(Key); tree(@"Software\Classes\Snapback.Video"); tree(@"Software\Classes\Snapback.Project"); tree(@"Software\Snapback\Capabilities");
+            try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) if (k != null && (k.GetValue("Snapback") as string ?? "").IndexOf(exe, StringComparison.OrdinalIgnoreCase) >= 0) { k.DeleteValue("Snapback", false); using (var a = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", true)) if (a != null) a.DeleteValue("Snapback", false); } } catch { }
             try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\RegisteredApplications", true)) if (k != null) k.DeleteValue("Snapback", false); } catch { }
             try { using (var c = Registry.CurrentUser.OpenSubKey(@"Software\Classes")) foreach (var e in c.GetSubKeyNames().Where(n => n.StartsWith("."))) try { using (var k = c.OpenSubKey(e + @"\OpenWithProgids")) if (k == null || k.GetValue("Snapback.Video") == null) continue; using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + e + @"\OpenWithProgids", true)) k.DeleteValue("Snapback.Video", false); } catch { } } catch { }
         }

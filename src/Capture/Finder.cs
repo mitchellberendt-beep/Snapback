@@ -18,6 +18,8 @@ public static class Finder
     public static HashSet<string>? Only = Cam.Testing ? [.. (Environment.GetEnvironmentVariable("SNAPBACK_ONLY") ?? "").Split(',')] : null; static readonly List<(string exe, IAudioMeterInformation m)> _meters = [];
     /// <summary>How loud each program is at this moment. Only the numbers Windows keeps are read. Call it from the thread that calls Look.</summary>
     public static Dictionary<string, float> Levels() { var d = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase); foreach (var (x, m) in _meters) if (m.GetPeakValue(out float v) >= 0) d[x] = Math.Max(d.GetValueOrDefault(x), v); return d; }
+    /// <summary>The same for one program.</summary>
+    public static float LevelOf(string exe) { float v = 0; foreach (var (x, m) in _meters) if (x.Equals(exe, StringComparison.OrdinalIgnoreCase) && m.GetPeakValue(out float p) >= 0) v = Math.Max(v, p); return v; }
     public static void Quiet() { foreach (var (_, m) in _meters) Marshal.ReleaseComObject(m); _meters.Clear(); }
     public static List<SoundApp> Look(Rules rules, string? game)
     {
@@ -53,7 +55,15 @@ public static class Finder
     /// <summary>The game: a window from a game folder first, then one that fills its screen. The one in front wins a tie.</summary>
     public static Win.App? Game(Rules rules)
     {
-        nint front = GetForegroundWindow(); Win.App? best = null; int top = 0; foreach (var w in Win.Apps()) { if (rules.Known(w.Exe) is not null) continue; GetWindowThreadProcessId(w.Hwnd, out int pid); int s = 0; if (Rules.GameFolder(PathOf(pid))) s += 4; if (Fills(w.Hwnd)) s += 3; if (s == 0) continue; if (w.Hwnd == front) s += 2; if (s > top) { top = s; best = w; } } return best;
+        nint front = GetForegroundWindow(); Win.App? best = null; int top = 0; foreach (var w in Win.Apps()) { if (rules.Known(w.Exe) is not null || rules.NoGame(w.Exe)) continue; GetWindowThreadProcessId(w.Hwnd, out int pid); int s = 0; if (Rules.GameFolder(PathOf(pid))) s += 4; if (Fills(w.Hwnd)) s += 3; if (s == 0) continue; if (w.Hwnd == front) s += 2; if (s > top) { top = s; best = w; } } return best;
+    }
+    /// <summary>Checks can't bring a window to the front, so they name the program that is meant to be there.</summary>
+    public static string? Fake; public static bool Front(string exe) { if (Cam.Testing) return exe.Equals(Fake, StringComparison.OrdinalIgnoreCase); GetWindowThreadProcessId(GetForegroundWindow(), out int pid); return pid != 0 && System.IO.Path.GetFileName(PathOf(pid)).Equals(exe, StringComparison.OrdinalIgnoreCase); }
+    /// <summary>More than a guess: it is in a game folder, it is a game Snapback knows by name, or Windows itself has it down as a game.</summary>
+    public static bool Surely(string path, string name) => Rules.GameFolder(path) || Games.Match(name) is not null || Windows(path);
+    static DateTime _listed; static HashSet<string> _list = []; static bool Windows(string path)
+    {
+        if (path == "") return false; if (DateTime.UtcNow - _listed > TimeSpan.FromMinutes(1)) { _listed = DateTime.UtcNow; var l = new HashSet<string>(StringComparer.OrdinalIgnoreCase); try { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children"); foreach (var n in k?.GetSubKeyNames() ?? []) { using var c = k!.OpenSubKey(n); if (c?.GetValue("MatchedExeFullPath") is string p) l.Add(p); } } catch { } _list = l; } return _list.Contains(path);
     }
     static bool Fills(nint h) { var m = new Mi { Size = 40 }; return GetWindowRect(h, out var r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Mon.L && r.T <= m.Mon.T && r.R >= m.Mon.R && r.B >= m.Mon.B && (GetWindowLong(h, -16) & 0xC00000) != 0xC00000; }
     [StructLayout(LayoutKind.Sequential)] struct Mi { public int Size; public Win.Rect Mon, Work; public int Flags; }
@@ -68,6 +78,13 @@ public sealed class Rules
 {
     readonly Dictionary<string, Sort> _known = new(StringComparer.OrdinalIgnoreCase); public static string File => System.IO.Path.Combine(Store.Dir, "known programs.txt");
     public Rules() { if (!System.IO.File.Exists(File)) System.IO.File.WriteAllText(File, Default); Sort s = Sort.Other; foreach (var x in System.IO.File.ReadAllLines(File)) { var t = x.Trim(); if (t == "" || t[0] == '#') continue; if (t[0] == '[') s = t.ToLowerInvariant() switch { "[voice chat]" => Sort.Chat, "[music and browser]" => Sort.Music, "[leave out]" => Sort.LeaveOut, _ => Sort.Other }; else _known[t] = s; } }
+    /// <summary>Programs the person said are not a game.</summary>
+    public Func<string, bool> Denied = _ => false; public bool NoGame(string exe) => Denied(exe) || Never.Contains(exe);
+    /// <summary>Programs that often fill the screen or sit in a game folder and make sound, but are never the game.</summary>
+    static readonly HashSet<string> Never = new(StringComparer.OrdinalIgnoreCase) { "Plex.exe", "Plex HTPC.exe", "PlexHTPC.exe", "Jellyfin.exe", "JellyfinMediaPlayer.exe", "Jellyfin Media Player.exe", "Kodi.exe", "Stremio.exe", "stremio-shell-ng.exe", "Netflix.exe", "Hulu.exe", "PrimeVideo.exe", "DisneyPlus.exe", "mpv.exe", "mpvnet.exe", "mpc-hc64.exe", "mpc-hc.exe", "mpc-be64.exe", "PotPlayerMini64.exe", "PotPlayer.exe", "wmplayer.exe", "Microsoft.Media.Player.exe", "Video.UI.exe", "QuickTimePlayer.exe", "POWERPNT.EXE", "Photos.exe", "Microsoft.Photos.exe", "Adobe Premiere Pro.exe", "AfterFX.exe", "Resolve.exe", "vegas200.exe", "vegas210.exe", "vegas220.exe", "CapCut.exe", "Audacity.exe", "Ableton Live 12 Suite.exe", "FL64.exe", "reaper.exe", "blender.exe", "Code.exe", "devenv.exe", "mstsc.exe", "vmconnect.exe", "vmware.exe", "VirtualBoxVM.exe", "parsecd.exe", "AnyDesk.exe", "TeamViewer.exe", "Moonlight.exe", "explorer.exe", "ApplicationFrameHost.exe", "SearchHost.exe", "ShellExperienceHost.exe", "LockApp.exe", "WindowsTerminal.exe", "msedgewebview2.exe", "steamwebhelper.exe", "GameOverlayUI.exe", "Medal.exe", "Overwolf.exe", "livelywpf.exe", "Lively.exe", "RainmeterSkin.exe", "ScreenSaver.scr" };
+    static readonly HashSet<string> Web = new(StringComparer.OrdinalIgnoreCase) { "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "opera_gx.exe", "vivaldi.exe", "zen.exe", "arc.exe", "librewolf.exe", "thorium.exe", "waterfox.exe" };
+    /// <summary>Something people record on a track of its own: games, voice chat and music players. Browsers, launchers and the rest are not.</summary>
+    public bool Usual(SoundApp a) => a.Sort is Sort.Game or Sort.Chat || a.Sort == Sort.Music && !Web.Contains(a.Exe) || a.Sort == Sort.Other && !NoGame(a.Exe) && GameFolder(a.Path);
     public Sort? Known(string exe) => _known.TryGetValue(exe, out var s) ? s : null;
     public static bool GameFolder(string p) => p != "" && Folders.Any(f => p.Contains(f, StringComparison.OrdinalIgnoreCase));
     static readonly string[] Folders = [@"\steamapps\common\", @"\Epic Games\", @"\XboxGames\", @"\Riot Games\", @"\EA Games\", @"\Ubisoft Game Launcher\games\", @"\GOG Galaxy\Games\", @"\GOG Games\", @"\Battle.net Games\", @"\Call of Duty\", @"\Overwatch\", @"\Rockstar Games\"];

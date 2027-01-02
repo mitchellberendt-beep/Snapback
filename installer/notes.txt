@@ -1,9 +1,5 @@
-New Capture tab: save the last few minutes of your game with instant replay, or record until you stop. Pick your screen, one game window, or a webcam or capture card
-New Audio Mixer: each app gets its own sound track, with a slider and a level meter
-Trim: cut a clip right under the player. Save it as a new clip, or replace the original, which goes to the Recycle Bin
-Recently captured: the clips Snapback recorded, newest first
-Colors: 11 themes, or your own background and accent colors, and a fresh look
-Edit shows only the sound tracks your clips really have, and matches them by name when you add more clips
-Snapback asks once if instant replay should turn on each time it starts. It stays off unless you say yes
-Shutting down your PC is only held up while a recording is being finished
-Updating keeps your settings. A settings file that can't be read is kept instead of being replaced
+A bright yellow bar warns you when the game you're playing makes sound that isn't recorded. Add it with one click, or say it's not a game
+Start Snapback when Windows starts, quietly by the clock. It's in Settings and off until you turn it on
+Detected audio can be hidden once you're set up, and browsers and launchers are kept under Other apps
+Games Snapback knows show their icon in the layers, sound tracks and mixer
+Snapback asks once if you want it as your default video player

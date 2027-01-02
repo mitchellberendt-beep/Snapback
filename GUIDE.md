@@ -7,6 +7,7 @@
 - **Colors…** in Settings changes the look: dark and light themes, or your own colors.
 
 ## Make it your video player (once)
+Snapback asks once if you want this. To do it later:
 1. Open Snapback and click the gear, top right.
 2. Click **Make this my video player…**. This also adds it to the Start menu.
 3. In the Windows page that opens, set **.mp4** to Snapback.
@@ -110,6 +111,7 @@ To begin again with an empty scene, use **Start capture setup over** in Settings
 **Instant replay**
 - Turn on **Instant replay** at the bottom left of the **Capture** tab, or click **Turn on** above the lengths. Snapback then keeps the last few minutes in memory, also when its window is closed. What you don't save is deleted.
 - Snapback asks once if replay should turn on each time it starts. Change that in **Settings**, under **Capture**.
+- Replay only runs while Snapback is open. Tick **Start Snapback when Windows starts** in **Settings** and it starts by itself, quietly by the clock. With both on, replay is always ready.
 - Click **Save now**, or press the shortcut you set, to save the last 30 seconds, 1 minute or 3 minutes. Click a length or a shortcut to change it. Keys that turn yellow are used by another program, so pick others.
 - With your whole screen added, messages and anything else on it can end up in a clip. Your microphone is only recorded if you add it.
 
@@ -119,7 +121,8 @@ To begin again with an empty scene, use **Start capture setup over** in Settings
 
 **While Snapback is closed**
 - With replay or a recording on, closing the window keeps Snapback running by the clock. A **red dot** on its icon means it is recording. A **blue arrow** means replay is on.
-- Right-click that icon to save, stop or quit.
+- A **yellow exclamation mark** means a game's sound may not be recorded.
+- Click the icon to open Snapback, or right-click it to save, stop or quit.
 - Replay never holds up shutting down your PC. If a recording is running, Windows waits a moment while Snapback finishes the file.
 
 **What is recorded**
@@ -131,6 +134,10 @@ To begin again with an empty scene, use **Start capture setup over** in Settings
 
 **Audio Mixer and sound tracks**
 - Each app that makes sound gets its own row. Click **Add** once and Snapback remembers the app. Only sounds you added are recorded.
+- **Detected audio** lists the sounds that aren't recorded yet. Once you're set up, click **Hide** to fold it away. Browsers, launchers and the like are under **Other apps**.
+- Check **Detected audio** whenever you play a new game.
+- **The yellow bar:** if the game in front is in your picture and makes sound that isn't recorded, a yellow bar says so. Click **Add its sound**, or **Leave it out** to keep it out of your clips. If it's wrong, click **Not a game** and it never comes back for that program.
+- A game Snapback knows shows its own icon in the layers, the sound tracks and the mixer. An icon you gave the game's clips folder is used first.
 - Once you have added one game, the next game you play goes to the same track by itself.
 - To take a sound out again, open the menu with its track name and pick **Take it out of the recording**.
 - The slider goes from -30 to +20 dB. It changes the recording, not what you hear. The speaker button mutes an app in the recording.
