@@ -16,6 +16,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (Trial.New && Trial.Open() is { } busy) { Still(busy); Shutdown(); return; }
         Watch.Start(); try { _ = TF_CreateThreadMgr(out _text); } catch (Exception x) { Log.Write("text input: " + x.Message); }
         PlayKey.Start(); Theme.Start(Settings.Current); base.OnStartup(e); Theme.Mode();
         DispatcherUnhandledException += (_, x) => { Log.Write("error: " + x.Exception); x.Handled = true; (MainWindow as MainWindow)?.Say("Something went wrong: " + x.Exception.Message, true); };
@@ -24,7 +25,7 @@ public partial class App : Application
         if (!first)
         {   // Already open: hand the clip to that window instead of starting a second player.
             if (e.Args.Contains(Setup.Quietly)) { Watch.Why("started with Windows, but it was already open"); Shutdown(); return; }
-            if (Trial.On && Older() is { } old) { MessageBox.Show($"An older copy of this trial is still running{(old ? "" : ", maybe only by the clock")}. Right-click its icon by the clock, choose Quit, then start this one again.", Trial.Title); Shutdown(); return; }
+            if (Trial.On && Trial.Open(false) is { } old) { Still(old); Shutdown(); return; }
             try { using var c = new NamedPipeClientStream(".", Name, PipeDirection.Out); c.Connect(1500); using var w = new StreamWriter(c); w.WriteLine(e.Args.Length > 0 ? Path.GetFullPath(e.Args[0]) : ""); w.Flush(); Watch.Why("already open, handed over to that window"); Shutdown(); return; } catch { }
         }
         var win = new MainWindow(e.Args.FirstOrDefault(File.Exists) is { } f ? Path.GetFullPath(f) : null); MainWindow = win; Watch.Listen(win); SessionEnding += (_, x) => x.Cancel = !win.EndSession(); if (e.Args.Contains(Setup.Quietly)) win.ShowQuietly(); else win.Show();
@@ -40,10 +41,6 @@ public partial class App : Application
                 catch (Exception x) { Log.Write("pipe: " + x.Message); await Task.Delay(500); }
         });
     }
-    /// <summary>Whether another build of this trial is open, and if so, whether it has a window. Null when it is this same build.</summary>
-    static bool? Older()
-    {
-        foreach (var p in System.Diagnostics.Process.GetProcessesByName("Snapback")) try { if (p.Id != Environment.ProcessId && p.MainModule?.FileName is { } f && f.StartsWith(Trial.Root, StringComparison.OrdinalIgnoreCase) && !f.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return p.MainWindowHandle != 0; } catch { } return null;
-    }
+    static void Still(bool window) => MessageBox.Show($"Another copy of this trial is still running{(window ? "" : ", maybe only by the clock")}. Right-click its icon by the clock, choose Quit, then start this one again.", Trial.Title);
     protected override void OnExit(ExitEventArgs e) { Watch.Why("normal exit"); FF.KillAll(); _mx?.Dispose(); if (MainWindow is MainWindow { Ending: true }) { } else if (MainWindow is not null || Updates.State == Updates.S.Ready) Updates.Finish(); base.OnExit(e); }
 }

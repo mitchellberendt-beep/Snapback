@@ -30,7 +30,7 @@ public static class Cutter
     /// <summary>Write the kept pieces to a new file. The source is only read. Throws CutProblem when an exact cut can't be made cleanly.</summary>
     public static async Task<Done> Write(string src, List<Piece> keep, string to, Way way, Action<double>? progress = null, CancellationToken ct = default, bool dry = false)
     {
-        if (FF.Ffmpeg is null || FF.Ffprobe is null) throw new InvalidOperationException("FFmpeg was not found on this PC."); var (streams, dur) = await Streams(src, ct); var v = streams.First(s => s.Type == "video"); var sound = streams.Where(s => s.Type == "audio").ToList(); bool known = v.Codec is "h264" or "hevc";
+        if (FF.Ffmpeg is null || FF.Ffprobe is null) throw new InvalidOperationException("FFmpeg was not found on this PC."); var (streams, dur) = await Streams(src, ct); var v = streams.First(s => s.Type == "video"); var sound = streams.Where(s => s.Type == "audio").ToList(); bool known = v.Codec is "h264" or "hevc", mixed = keep.Zip(keep.Skip(1)).Any(x => x.Second.In < x.First.In); if (mixed && !known && way == Way.Nearest) throw new NotSupportedException("Pieces of this kind of video can only be put in another order by remaking the picture.");
         if (way != Way.Nearest && !known) { if (way == Way.Exact) throw new CutProblem($"This clip's video is {v.Codec.ToUpperInvariant()}, which can't be joined exactly without loss."); if (Path.GetExtension(src).ToLowerInvariant() is not (".mp4" or ".mkv" or ".mov" or ".m4v" or ".ts")) throw new InvalidOperationException("This kind of file can't hold a remade picture. Use the nearest clean cut instead."); }
         if (way == Way.Exact && v.Pix is not ("yuv420p" or "yuvj420p" or "yuv420p10le" or "nv12" or "yuv444p")) throw new CutProblem("This clip's picture format can't be joined exactly without loss.");
         var (pv, pa) = await Packets(src, v, sound, keep, dur, ct); double frame = 1 / Math.Max(1, v.Fps); var order = pv; var shown = pv.OrderBy(p => p.Pts).ToList(); if (shown.Count == 0) throw new InvalidOperationException("This clip's frames could not be read."); double delay = Math.Max(0, pv.Max(p => p.Pts - p.Dts) * v.Tb);
@@ -47,11 +47,13 @@ public static class Cutter
             var k = order[ki]; var stop = last ? (pts: end, dts: long.MaxValue) : Safe(order, end).Where(s => s.pts <= b && s.dts > k.Dts).DefaultIfEmpty((pts: -1, dts: 0)).MaxBy(s => s.pts); if (stop.pts < 0) { Add(new(false, a, b, 0, 0, at)); at += len; continue; }
             if (k.Pts > a) Add(new(false, a, k.Pts, 0, 0, at)); Add(new(true, k.Pts, stop.pts, k.Dts, stop.dts, at + (k.Pts - a) * v.Tb)); if (stop.pts < b) Add(new(false, stop.pts, b, 0, 0, at + (stop.pts - a) * v.Tb)); at += len;
         }
-        if (segs.Count == 0) throw new InvalidOperationException("There is nothing left to keep."); double total = at; bool plain = segs.All(s => s.Copy); if (dry) return new(total, 0, 0, joins, kept);
+        if (segs.Count == 0) throw new InvalidOperationException("There is nothing left to keep."); double total = at; bool plain = !mixed && segs.All(s => s.Copy); if (dry) return new(total, 0, 0, joins, kept);
 
         // ---- sound: whole packets, laid end to end, so nothing is made again and a track is never more than half a packet from its place
         var args = new List<string> { "-hide_banner", "-v", "error", "-nostdin", "-y", "-copyts" }; if (!plain) { args.Remove("-nostdin"); args.AddRange(["-f", "mpegts", "-i", "pipe:0"]); } args.AddRange(["-i", src]); int f = plain ? 0 : 1; args.AddRange(["-map", plain ? $"0:{v.Index}" : "0:v:0"]); foreach (var s in sound) args.AddRange(["-map", $"{f}:{s.Index}"]);
         args.AddRange(["-c", "copy", "-map_metadata", f.ToString(), "-map_metadata:s:v:0", $"{f}:s:{v.Index}", "-map_chapters", "-1"]);
+        // In another order, the sound is first gathered piece by piece into a file of its own. The list plays the clip once for each piece, each time far later.
+        string? hold = mixed && sound.Count > 0 ? Path.Combine(Path.GetTempPath(), "snapback-sound-" + Guid.NewGuid().ToString("N")) : null; var gather = new List<string>(); double turn = Math.Ceiling(dur) + 60;
         for (int i = 0; i < sound.Count; i++)
         {
             var s = sound[i]; var l = pa[s.Index]; if (l.Count == 0) continue; double a0 = double.NaN; var drop = new List<string>(); var move = new List<string>();
@@ -60,9 +62,10 @@ public static class Cutter
                 double want = double.IsNaN(a0) ? piecesAt[j] : a0, shift = piecesAt[j] - kept[j].In, stopAt = piecesAt[j] + kept[j].Out - kept[j].In; bool first = kept[j].In <= frame / 2, lastp = kept[j].Out >= dur - frame * 1.5; double T(Pk p) => p.Pts * s.Tb + shift;
                 var go = first && double.IsNaN(a0) ? l[0] : l.Where(p => T(p) < stopAt).DefaultIfEmpty(l[^1]).MinBy(p => Math.Abs(T(p) - want))!; double by = double.IsNaN(a0) ? shift : want - go.Pts * s.Tb; if (double.IsNaN(a0) && !first && go.Pts * s.Tb + by < 0) by = -go.Pts * s.Tb;
                 long upto = lastp ? long.MaxValue : l.Where(p => p.Pts > go.Pts && p.Pts * s.Tb + by >= stopAt - p.Dur * s.Tb / 2).Select(p => p.Pts).DefaultIfEmpty(long.MaxValue).Min(); if (upto == long.MaxValue && !lastp) upto = (long)Math.Round((stopAt - by) / s.Tb);
+                if (hold is not null) { if (upto == long.MaxValue) upto = l[^1].Pts + Math.Max(1, l[^1].Dur); long on = (long)Math.Round((j * turn - Whole(kept[j].In)) / s.Tb); drop.Add($"gte(pts,{go.Pts + on})*lt(pts,{upto + on})"); long to2 = (long)Math.Round((by + Base) / s.Tb) - on; move.Add(j == kept.Count - 1 ? to2.ToString() : $"if(lt(PTS,{upto + on}),{to2},"); var t2 = l.Last(p => p.Pts < upto); a0 = (t2.Pts + t2.Dur) * s.Tb + by; continue; }
                 drop.Add(upto == long.MaxValue ? $"gte(pts,{go.Pts})" : $"gte(pts,{go.Pts})*lt(pts,{upto})"); long ticks = (long)Math.Round((by + Base) / s.Tb); move.Add(upto == long.MaxValue ? ticks.ToString() : $"if(lt(PTS,{upto}),{ticks},"); var tail = upto == long.MaxValue ? l[^1] : l.Last(p => p.Pts < upto); a0 = (tail.Pts + tail.Dur) * s.Tb + by;
             }
-            args.AddRange([$"-map_metadata:s:a:{i}", $"{f}:s:{s.Index}", $"-bsf:a:{i}", $"noise=drop={Q($"not({string.Join("+", drop)})")},setts=ts={Q("PTS+" + Nest(move))}"]); if (s.Title.Length > 0) args.AddRange([$"-metadata:s:a:{i}", "title=" + s.Title]);
+            var (bsf, how) = ($"-bsf:a:{i}", $"noise=drop={Q($"not({string.Join("+", drop)})")},setts=ts={Q("PTS+" + Nest(move))}"); args.AddRange([$"-map_metadata:s:a:{i}", $"{f}:s:{s.Index}"]); if (hold is null) args.AddRange([bsf, how]); else gather.AddRange([bsf, how]); if (s.Title.Length > 0) args.AddRange([$"-metadata:s:a:{i}", "title=" + s.Title]);
         }
         if (plain)
         {
@@ -72,14 +75,22 @@ public static class Cutter
         else if (IsMp4(src)) args.AddRange(["-tag:v", Made(v, way) == "hevc" ? "hev1" : "avc1"]); // hev1: the joined parts carry their own settings inside the video
         if (IsMp4(src)) args.AddRange(["-video_track_timescale", (v.TbD / Math.Max(1, v.TbN)).ToString(), "-write_tmcd", "0"]); args.AddRange(["-output_ts_offset", N(-Base), "-max_muxing_queue_size", "9999", "-progress", "pipe:1", "-f", Format(src), to]);
 
+        if (hold is not null)
+        {
+            int k = args.IndexOf("-map"); args.InsertRange(k, ["-i", hold + ".nut"]); for (int i = 0; i < sound.Count; i++) args[args.LastIndexOf($"{f}:{sound[i].Index}")] = $"{f + 1}:{i}";
+            await File.WriteAllTextAsync(hold + ".txt", "ffconcat version 1.0\n" + string.Concat(kept.Select(k => $"file '{src.Replace('\\', '/').Replace("'", "'\\''")}'\nduration {N(turn)}\ninpoint {N(Whole(k.In))}\noutpoint {N(k.Out + 5)}\n")), ct);
+        }
+        static double Whole(double t) => Math.Max(0, Math.Floor(t) - 1); void Clean() { if (hold is not null) foreach (var x in new[] { ".txt", ".nut" }) try { File.Delete(hold + x); } catch { } }
+
         // ---- the work itself
+        try { if (hold is not null) { var r = await FF.Run(FF.Ffmpeg, ["-hide_banner", "-v", "error", "-nostdin", "-y", "-copyts", "-f", "concat", "-safe", "0", "-i", hold + ".txt", .. sound.SelectMany(s => new[] { "-map", $"0:{s.Index}" }), "-c", "copy", .. gather, "-f", "nut", hold + ".nut"], ct); if (r.code != 0) { Log.Write("trim sound: " + r.stderr); throw new InvalidOperationException("The sound couldn't be put in the new order: " + Last(r.stderr)); } } } catch { Clean(); throw; }
         var p2 = FF.Start(FF.Ffmpeg, args, ProcessPriorityClass.BelowNormal, true); try
         {
             using var reg = ct.Register(() => { try { p2.Kill(true); } catch { } }); var err = p2.StandardError.ReadToEndAsync(); var told = Task.Run(async () => { while (await p2.StandardOutput.ReadLineAsync() is { } l) if (l.StartsWith("out_time_us=") && long.TryParse(l[12..], out var us)) progress?.Invoke(Math.Clamp(us / 1e6 / total, 0, 1)); });
             string bad = ""; if (!plain) { foreach (var s in segs) { bad = await Feed(src, v, s, delay, p2.StandardInput.BaseStream, way, ct); if (bad.Length > 0) break; } try { p2.StandardInput.Close(); } catch (IOException) { } }
             var said = await err; await told; await p2.WaitForExitAsync(ct); ct.ThrowIfCancellationRequested(); if (bad.Length > 0 || p2.ExitCode != 0) { Log.Write("trim: " + bad + " " + said); throw new InvalidOperationException("The trimmed clip couldn't be written: " + Last(bad.Length > 0 ? bad : said)); }
         }
-        finally { FF.Done(p2); }
+        finally { FF.Done(p2); Clean(); }
         int copied = segs.Count(s => s.Copy), made = (int)segs.Where(s => !s.Copy).Sum(s => Math.Round((s.To - s.From) * v.Tb / frame)); var done = new Done(total, made, copied, joins, kept); await Check(src, to, v, sound, segs, done, frame, way, ct); return done;
     }
 

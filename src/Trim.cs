@@ -63,17 +63,28 @@ public partial class MainWindow
     void TrimAway(string? to) { if (_tp is not null && !(to?.Equals(_trimFor, StringComparison.OrdinalIgnoreCase) == true)) TrimClose(); }
 
     // ---- where the picture is, and where that is on the slim timeline
-    double TrimFps => _tp!.Clips[0].Fps; bool TrimChanged => _tp is { } p && p.Length < p.Clips[0].SrcDuration - 0.5 / p.Clips[0].Fps;
-    bool TrimAtEnd => _v is { } v && (v.Eof || v.Time >= _tp!.Clips[^1].Out - 1.5 / TrimFps);
+    double TrimFps => _tp!.Clips[0].Fps; bool TrimChanged => _tp is { } p && (p.Length < p.Clips[0].SrcDuration - 0.5 / p.Clips[0].Fps || TrimMoved);
+    /// <summary>Whether the pieces are in another order than in the clip.</summary>
+    bool TrimMoved => _tp is { } p && p.Clips.Zip(p.Clips.Skip(1)).Any(x => x.Second.In < x.First.In);
+    bool TrimAtEnd => _v is { } v && _tp!.Clips[^1] is var l && v.Time >= l.Out - 1.5 / TrimFps && v.Time < l.Out + 0.5;
     int TrimIn(double s) => _tp!.Clips.FindIndex(c => s >= c.In - 0.6 / c.Fps && s < c.Out - 0.4 / c.Fps);
-    double TrimAt(double s) { int i = TrimIn(s); if (i >= 0) return Math.Clamp(_tp!.StartOf(i) + s - _tp.Clips[i].In, 0, _tp.Length); i = _tp!.Clips.FindIndex(c => c.In > s); return i < 0 ? _tp.Length : _tp.StartOf(i); }
+    double TrimAt(double s) { int i = TrimIn(s); if (i >= 0) return Math.Clamp(_tp!.StartOf(i) + s - _tp.Clips[i].In, 0, _tp.Length); var n = _tp!.Clips.Where(c => c.In > s).MinBy(c => c.In); return n is null ? TrimMoved ? _tp.StartOf(_tp.Clips.IndexOf(_tp.Clips.MaxBy(c => c.Out)!)) : _tp.Length : _tp.StartOf(_tp.Clips.IndexOf(n)); }
     double TrimSrc(double t) { var p = _tp!; t = Math.Clamp(t, 0, Math.Max(0, p.Length - 0.5 / TrimFps)); int i = p.IndexAt(t); return p.Clips[i].ToSource(t - p.StartOf(i)); }
     void TrimGo(double t, bool done) => ScrubTo(TrimSrc(t), done);
+    Clip? _tNow; int _tSeeks; bool _tRan;
+    /// <summary>Plays the pieces in their order: at the end of one, carry on where the next one is in the clip.</summary>
     void TrimFrame()
     {
-        double s = _v!.Time; var p = _tp!; if (!_scrubbing && !_v.Seeking && !_v.Paused && _v.Loaded && TrimIn(s) < 0)
-        {   // Over a part that was taken out: carry on at the next one that stays.
-            var next = p.Clips.Find(c => c.In > s); if (next is null && !S.Loop) { _v.Pause(true); _v.Seek(Math.Max(0, p.Clips[^1].Out - 1 / TrimFps)); } else _v.Seek((next ?? p.Clips[0]).In);
+        double s = _v!.Time; var p = _tp!; bool Within(Clip c) => s >= c.In - 0.6 / c.Fps && s < c.Out - 0.4 / c.Fps;
+        if (!_scrubbing && !_v.Seeking && _v.Loaded)
+        {
+            bool run = !_v.Paused || _v.Eof && _tRan, asked = _v.Seeks != _tSeeks; _tSeeks = _v.Seeks; if (asked || !run || _tNow is null || !p.Clips.Contains(_tNow)) { int i = TrimIn(s); _tNow = i >= 0 ? p.Clips[i] : null; }
+            if (run && (_tNow is null || !Within(_tNow) || _v.Eof))
+            {
+                int i = _tNow is null ? -1 : p.Clips.IndexOf(_tNow); var next = _tNow is null ? p.Clips.Where(c => c.In > s).MinBy(c => c.In) : i + 1 < p.Clips.Count ? p.Clips[i + 1] : null; if (next is null && S.Loop) next = p.Clips[0];
+                if (next is null) { _v.Pause(true); if (!_v.Eof) _v.Seek(Math.Max(0, p.Clips[^1].Out - 1 / TrimFps)); } else if (!Within(next) || _v.Eof) { _v.Seek(next.In); if (_v.Paused) _v.Pause(false); } _tNow = next ?? _tNow; _tSeeks = _v.Seeks;
+            }
+            _tRan = !_v.Paused;
         }
         double t = TrimAt(_v.Time); if (Math.Abs(t - _tl.Position) > 1e-4 && !_peeked) _tl.SetPosition(t, !_v.Paused); var w = Ui.Time(t, _v.Paused) + " / " + Ui.Time(p.Length, true); if (w != _lastTime) TimeText.Text = _lastTime = w; bool still = _v.Paused || _v.Eof; if (still != _lastPaused) { _lastPaused = still; UpdatePlay(); }
     }
@@ -98,6 +109,8 @@ public partial class MainWindow
     void TrimBack(Project? p) { if (p is null || _trimBusy) return; double src = _v!.Time; _tp = p; _tl.P = p; _tl.Selected = null; _tl.Range = null; _tl.Refresh(); TrimButtons(); TrimGo(TrimAt(src), true); }
     void TrimReset() { if (_tp is null || _trimBusy) return; var c = _tp.Clips[0]; c.In = 0; c.Out = c.SrcDuration; _tp.Clips.RemoveRange(1, _tp.Clips.Count - 1); _tl.Selected = null; _tl.Range = null; TrimKeep(); }
     void TrimMark(bool start) { double t = _tl.Position, a = _tl.Range?.a ?? 0, b = _tl.Range?.b ?? _tp!.Length; if (start) a = t; else b = t; if (b <= a) { if (start) b = _tp!.Length; else a = 0; } if (b > a) _tl.Mark((a, b)); }
+    /// <summary>One frame on or back, over to the next piece in the order they are in.</summary>
+    void TrimStep(int n) { if (!TrimMoved) { StepFrame(n); return; } _v!.Pause(true); TrimGo(Math.Clamp(TrimAt(_v.Time) + n / TrimFps, 0, _tp!.Length), true); }
     /// <summary>The same keys as on the Edit timeline.</summary>
     bool TrimKey(Key k, bool ctrl)
     {
@@ -105,7 +118,8 @@ public partial class MainWindow
         switch (k)
         {
             case Key.S: TrimSplit(); return true; case Key.Delete or Key.Back: TrimDelete(); return true; case Key.OemOpenBrackets: TrimSide(true); return true; case Key.OemCloseBrackets: TrimSide(false); return true; case Key.I: TrimMark(true); return true; case Key.O: TrimMark(false); return true;
-            case Key.Left: StepFrame(-1); return true; case Key.Right: StepFrame(1); return true; case Key.Home: TrimGo(0, true); return true; case Key.End: TrimGo(_tp.Length, true); return true;
+            case Key.Left: TrimStep(-1); return true; case Key.Right: TrimStep(1); return true; case Key.OemComma or Key.OemPeriod when TrimMoved: TrimStep(k == Key.OemComma ? -1 : 1); return true; case Key.Home: TrimGo(0, true); return true; case Key.End: TrimGo(_tp.Length, true); return true;
+            case Key.Escape when _tl.CancelMove(): return true;
             case Key.Escape when !_full: if (_trimBusy) return true; if (_tl.Range is not null || _tl.Selected is not null) { _tl.Selected = null; _tl.Light(null); TrimButtons(); } else TrimClose(); return true;
         }
         return false;
@@ -121,7 +135,7 @@ public partial class MainWindow
         _trimText = Ui.Text("", true, 12); _trimText.TextWrapping = TextWrapping.NoWrap; _trimText.TextTrimming = TextTrimming.CharacterEllipsis; _trimText.VerticalAlignment = VerticalAlignment.Center; _trimText.Margin = new Thickness(10, 0, 8, 0); _trimRow.Children.Add(_trimText); TrimButtons();
     }
     void TrimButtons() { if (_tp is null || _tDel is null || _trimBusy) return; _tDel.IsEnabled = _tl.Range is not null || _tl.Selected is not null; _tUndo!.IsEnabled = _th.CanUndo; _tRedo!.IsEnabled = _th.CanRedo; _tSave!.IsEnabled = _tNew!.IsEnabled = TrimChanged; TrimSay(); }
-    void TrimSay() { if (_tp is null || _trimBusy) return; int n = _info?.AudioTracks ?? _tp.Clips[0].Tracks; double all = _tp.Clips[0].SrcDuration; _trimText.Text = _tl.Many ? $"{_tl.Count} parts selected. Delete takes them out." : TrimChanged ? $"Keeps {Ui.Time(_tp.Length, true)} of {Ui.Time(all, true)}. " + (n > 1 ? $"All {n} sound tracks stay separate." : "The sound is copied as it is.") : "Drag the ends in, or split and delete what you don't want."; }
+    void TrimSay() { if (_tp is null || _trimBusy) return; int n = _info?.AudioTracks ?? _tp.Clips[0].Tracks; double all = _tp.Clips[0].SrcDuration; _trimText.Text = _tl.Many ? $"{_tl.Count} parts selected. Drag to move them, Delete takes them out." : TrimChanged ? (_tp.Length < all - 0.5 / TrimFps ? $"Keeps {Ui.Time(_tp.Length, true)} of {Ui.Time(all, true)}{(TrimMoved ? ", in a new order" : "")}. " : $"Keeps all {Ui.Time(all, true)}, in a new order. ") + (n > 1 ? $"All {n} sound tracks stay separate." : "The sound is copied as it is.") : _tp.Clips.Count > 1 ? "Drag a part to move it, or delete what you don't want." : "Drag the ends in, or split and delete what you don't want."; }
     /// <summary>Put a question or the progress in place of the buttons.</summary>
     void TrimAsk(string text, params (string t, Action a)[] opts)
     {
@@ -150,8 +164,8 @@ public partial class MainWindow
         }
         catch (CutProblem e)
         {
-            string near = "Move the cuts to where no loss is needed"; try { var n = await Task.Run(() => Cutter.Write(path, keep, part, Cutter.Way.Nearest, null, ct, true), ct); if (n.Kept.Count == keep.Count) { double most = n.Kept.Zip(keep, (x, y) => Math.Max(Math.Abs(x.In - y.In), Math.Abs(x.Out - y.Out))).Max(); near = most < 0.05 ? "Cut without any loss" : $"Move the cuts by up to {most:0.0} s, no loss"; } } catch (Exception x) { Log.Write("trim nearest: " + x.Message); }
-            _trimBusy = false; if (_trimFor == path) { TrimAsk(e.Message + " How should it be cut?", (near, () => TrimSave(Cutter.Way.Nearest, true, copy)), ("Keep exact cuts, remake the picture", () => TrimSave(Cutter.Way.Remake, true, copy)), ("Cancel", TrimRow)); return; } say = e.Message; bad = true; }
+            string? near = "Move the cuts to where no loss is needed"; try { var n = await Task.Run(() => Cutter.Write(path, keep, part, Cutter.Way.Nearest, null, ct, true), ct); if (n.Kept.Count == keep.Count) { double most = n.Kept.Zip(keep, (x, y) => Math.Max(Math.Abs(x.In - y.In), Math.Abs(x.Out - y.Out))).Max(); near = most < 0.05 ? "Cut without any loss" : $"Move the cuts by up to {most:0.0} s, no loss"; } } catch (NotSupportedException) { near = null; } catch (Exception x) { Log.Write("trim nearest: " + x.Message); }
+            _trimBusy = false; if (_trimFor == path) { TrimAsk(e.Message + " How should it be cut?", [.. near is null ? Array.Empty<(string, Action)>() : [(near, () => TrimSave(Cutter.Way.Nearest, true, copy))], ("Keep exact cuts, remake the picture", () => TrimSave(Cutter.Way.Remake, true, copy)), ("Cancel", TrimRow)]); return; } say = e.Message; bad = true; }
         catch (OperationCanceledException) { say = "Trim cancelled. The clip was not changed."; }
         catch (Exception e) { Log.Write("trim: " + e); say = e.Message + (File.Exists(path) ? " The clip was not changed." : ""); bad = true; }
         finally { _trimBusy = false; _tl.IsHitTestVisible = true; for (int i = 0; i < 20 && File.Exists(part); i++) try { File.Delete(part); } catch { await Task.Delay(100); } _trimStop = null; }

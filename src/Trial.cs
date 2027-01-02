@@ -14,6 +14,23 @@ namespace Snapback;
 public static class Trial
 {
     public static bool On { get; private set; } public static string Root { get; private set; } = ""; public static string Title => On ? "Snapback Trial" : "Snapback";
+    /// <summary>The trial as somebody new sees it: empty every time, with the steps about Windows shown, though their buttons change nothing.</summary>
+    public static bool New { get; private set; } public static bool Shy => On && !New; public const string Nothing = "Trial: this changes nothing in Windows."; static string Base = ""; const string NewName = "New user", Mark = "made by the new user start.txt";
+    /// <summary>Whether another copy from this trial's folder is open, and if so, whether it has a window.</summary>
+    public static bool? Open(bool same = true)
+    {
+        foreach (var p in Process.GetProcessesByName("Snapback")) try { if (p.Id != Environment.ProcessId && p.MainModule?.FileName is { } f && f.StartsWith(Base.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) && (same || !f.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))) return p.MainWindowHandle != 0; } catch { } return null;
+    }
+    /// <summary>Begin empty. Only ever touches the one folder this start made itself, and a folder with anything saved in it is renamed, not deleted.</summary>
+    static void Fresh()
+    {
+        if (Directory.Exists(Root))
+        {
+            bool mine = File.Exists(Path.Combine(Root, Mark)) && (File.GetAttributes(Root) & FileAttributes.ReparsePoint) == 0, kept = new[] { "Clips", "Exports", "Projects", "Screenshots", "Crash reports" }.Select(x => Path.Combine(Root, x)).Any(x => Directory.Exists(x) && Directory.EnumerateFileSystemEntries(x).Any());
+            if (mine && !kept) Directory.Delete(Root, true); else { int n = 1; while (Directory.Exists($"{Root} {n}")) n++; Directory.Move(Root, $"{Root} {n}"); }
+        }
+        Directory.CreateDirectory(Root); File.WriteAllText(Path.Combine(Root, Mark), "\"Start Snapback as a new user\" made this folder and starts it over every time. If you saved anything in it, it is renamed instead, such as \"New user 1\".");
+    }
     /// <summary>A folder of the trial copy, or the usual one.</summary>
     public static string Folder(string name, string usual) { if (!On) return usual; var d = Path.Combine(Root, name); try { Directory.CreateDirectory(d); } catch { } return d; }
 #pragma warning disable CA2255 // it has to come before anything reads where the settings are
@@ -21,7 +38,7 @@ public static class Trial
     internal static void Begin()
     {
         if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "trial.txt"))) return;
-        On = true; Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")); Environment.SetEnvironmentVariable("SNAPBACK_DATA", Path.Combine(Root, "data"));
+        On = true; Root = Base = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")); if (Environment.GetCommandLineArgs().Contains("--new-user")) { New = true; Root = Path.Combine(Base, NewName); if (Open() is null) Fresh(); } Environment.SetEnvironmentVariable("SNAPBACK_DATA", Path.Combine(Root, "data"));
     }
 #pragma warning restore CA2255
 }

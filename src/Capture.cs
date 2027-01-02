@@ -30,9 +30,9 @@ public partial class MainWindow
     /// <summary>Asked once, unless Snapback already is the player.</summary>
     void MaybeAskPlayer()
     {
-        if (S.AskedPlayer || Trial.On || _askedNow2 || S.TourDue || _tour is not null || _leaving || !IsVisible || Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1") return; _askedNow2 = true; bool have = Setup.IsPlayer(), yes = !have && Setup.AskPlayer(this); S.AskedPlayer = true; S.Save(); if (yes && !_leaving) Setup.Register(this);
+        if (S.AskedPlayer || Trial.Shy || _askedNow2 || S.TourDue || _tour is not null || _leaving || !IsVisible || NoAsk) return; _askedNow2 = true; bool have = Setup.IsPlayer(), yes = !have && Setup.AskPlayer(this); S.AskedPlayer = true; S.Save(); if (yes && !_leaving) Setup.Register(this);
     }
-    bool _askedNow2;
+    bool _askedNow2; static bool NoAsk => Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1" && Environment.GetEnvironmentVariable("SNAPBACK_ASK") != "1";
     void Surface() { bool first = _quietStart; _quietStart = false; if (first) Soon("tour", Questions, 800); Show(); if (first) WindowState = _wantState; if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; if (ShowActivated) Activate(); }
     void Quit() { _quit = true; Close(); _quit = false; }
     /// <summary>True when closing should wait or only hide the window.</summary>
@@ -46,7 +46,7 @@ public partial class MainWindow
     /// <summary>Asked once: at the end of the first tour, or after the update that brought capture.</summary>
     void MaybeAskReplay()
     {
-        if (_askedNow || _deck is not { S.AtStart: null } d || Off("capture") || S.TourDue || _tour is not null || !IsVisible || Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1") return; _askedNow = true;
+        if (_askedNow || _deck is not { S.AtStart: null } d || Off("capture") || S.TourDue || _tour is not null || !IsVisible || NoAsk) return; _askedNow = true;
         bool yes = Page.AskStart(this, d, _short!); if (_leaving) return; d.Start(yes); _short!.Apply(); if (yes && !d.Scene.Any) { OpenCapture(); Say("Pick what to record, then replay turns on."); }
     }
     // ---- the PC is shutting down

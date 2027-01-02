@@ -28,7 +28,9 @@ Snapback asks once if you want this. To do it later:
 
 ## Trim a clip for good
 1. Open the clip in **View** and click **Trim** under the video, or press **X**.
-2. Cut it like in Edit: **S** splits, **Delete** removes a piece, and you can drag the ends. **Ctrl+click** or **Shift+click** selects several pieces to delete at once. **Ctrl+Z** undoes. Playing skips what you removed.
+2. Cut it like in Edit: **S** splits, **Delete** removes a piece, and you can drag the ends. **Ctrl+click** or **Shift+click** selects several pieces to move or delete at once. **Ctrl+Z** undoes. Playing skips what you removed.
+   - To change the order, drag a piece to another place. The yellow line shows where it will land, and **Esc** while dragging cancels it. Playing and saving follow the new order.
+   - To highlight a part instead, drag along the time ruler above the pieces.
 3. Click **Trim and replace**. The trimmed clip keeps the name, place, tag and star, and every sound track stays separate with its name. Or click **Save as new clip** to keep the original and get the trimmed part as its own clip beside it.
 
 - The video and sound are copied as they are. Only the few frames between a cut and the next place the video can start are made again, at very high quality.

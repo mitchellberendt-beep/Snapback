@@ -146,9 +146,11 @@ public sealed unsafe class Mpv : IDisposable
     public void Clear() { Volatile.Write(ref _time, 0); Volatile.Write(ref _duration, 0); }
     public void Unload() { Path = null; Loaded = false; Command("stop"); }
     public void Pause(bool p) { Paused = p; Set("pause", p ? "yes" : "no"); }
+    /// <summary>How often a place was asked for, to tell that apart from the video simply running on.</summary>
+    public int Seeks { get; private set; }
     public void Seek(double t, bool exact = true)
     {
-        Seeking = true; Eof = false; Volatile.Write(ref _time, t);
+        Seeking = true; Eof = false; Seeks++; Volatile.Write(ref _time, t);
         Command("seek", N(Math.Max(0, t)), exact ? "absolute+exact" : "absolute+keyframes");
     }
     /// <summary>mpv's volume control is cubic, so convert from a plain gain (1 = unchanged).</summary>

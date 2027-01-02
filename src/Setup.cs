@@ -11,7 +11,7 @@ public static class Setup
     /// <summary>Where this PC's OBS saves its recordings, so a new user starts in the right place.</summary>
     public static string? ObsFolder()
     {
-        if (Trial.On) return null;
+        if (Trial.Shy) return null;
         try
         {
             var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "obs-studio", "basic", "profiles"); if (!Directory.Exists(d)) return null;
@@ -31,10 +31,10 @@ public static class Setup
     }
     static string RunKey => Capture.Cam.Testing ? @"Software\Snapback\Checks" : @"Software\Microsoft\Windows\CurrentVersion\Run"; const string Allowed = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; public const string Quietly = "--quiet"; static string RunLine => $"\"{Environment.ProcessPath}\" {Quietly}";
     /// <summary>Snapback starts with Windows, for this person only. Windows keeps the setting, and it can be switched off in Task Manager too.</summary>
-    public static bool AtLogon { get { if (Trial.On) return false; try { using var k = Registry.CurrentUser.OpenSubKey(RunKey); if (k?.GetValue("Snapback") is not string s || !s.Contains(Environment.ProcessPath!, StringComparison.OrdinalIgnoreCase)) return false; using var a = Registry.CurrentUser.OpenSubKey(Allowed); return Capture.Cam.Testing || a?.GetValue("Snapback") is not byte[] { Length: > 0 } b || (b[0] & 1) == 0; } catch { return false; } } }
+    static bool _pretend; public static bool AtLogon { get { if (Trial.On) return _pretend; try { using var k = Registry.CurrentUser.OpenSubKey(RunKey); if (k?.GetValue("Snapback") is not string s || !s.Contains(Environment.ProcessPath!, StringComparison.OrdinalIgnoreCase)) return false; using var a = Registry.CurrentUser.OpenSubKey(Allowed); return Capture.Cam.Testing || a?.GetValue("Snapback") is not byte[] { Length: > 0 } b || (b[0] & 1) == 0; } catch { return false; } } }
     public static bool SetLogon(bool on)
     {
-        if (Trial.On) return false; try { using var k = Registry.CurrentUser.CreateSubKey(RunKey); if (on) k.SetValue("Snapback", RunLine); else k.DeleteValue("Snapback", false); if (!Capture.Cam.Testing) { using var a = Registry.CurrentUser.OpenSubKey(Allowed, true); a?.DeleteValue("Snapback", false); } return true; } catch (Exception e) { Log.Write("start with Windows: " + e.Message); return false; }
+        if (Trial.On) { _pretend = Trial.New && on; return Trial.New; } try { using var k = Registry.CurrentUser.CreateSubKey(RunKey); if (on) k.SetValue("Snapback", RunLine); else k.DeleteValue("Snapback", false); if (!Capture.Cam.Testing) { using var a = Registry.CurrentUser.OpenSubKey(Allowed, true); a?.DeleteValue("Snapback", false); } return true; } catch (Exception e) { Log.Write("start with Windows: " + e.Message); return false; }
     }
     /// <summary>Whether double-clicking an .mp4 already opens this program.</summary>
     public static bool IsPlayer() { try { uint n = 600; var b = new System.Text.StringBuilder(600); return AssocQueryStringW(0, 2, ".mp4", "open", b, ref n) == 0 && b.ToString().Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase); } catch { return false; } }
@@ -43,7 +43,7 @@ public static class Setup
     public static bool AskPlayer(System.Windows.Window owner)
     {
         bool yes = false; var w = Ui.Dialog(owner, "Your video player", 480); var s = new System.Windows.Controls.StackPanel { Margin = new System.Windows.Thickness(20) }; var h = Ui.Text("Make Snapback your default video player?", false, 17); h.FontWeight = System.Windows.FontWeights.SemiBold; s.Children.Add(h);
-        var t = Ui.Text("Then double-clicking a clip opens it here. Windows asks you to confirm: on the page that opens, set .mp4 to Snapback.\n\nYou can do this at any time in Settings.", true); t.Margin = new System.Windows.Thickness(0, 10, 0, 18); s.Children.Add(t);
+        var t = Ui.Text("Then double-clicking a clip opens it here. Windows asks you to confirm: on the page that opens, set .mp4 to Snapback.\n\nYou can do this at any time in Settings.", true); t.Margin = new System.Windows.Thickness(0, 10, 0, 18); s.Children.Add(t); if (Trial.New) { var n = Ui.Text(Trial.Nothing, true, 12.5); n.Margin = new System.Windows.Thickness(0, 0, 0, 14); s.Children.Add(n); }
         var r = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right }; r.Children.Add(Ui.Btn("Not now", () => w.Close())); var y = Ui.Btn("Make it my video player", () => { yes = true; w.Close(); }, true); y.IsDefault = true; r.Children.Add(y); s.Children.Add(r); w.Content = s; w.ShowDialog(); return yes;
     }
     public static void Register(MainWindow w)

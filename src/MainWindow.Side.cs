@@ -20,7 +20,7 @@ public partial class MainWindow
     /// <summary>About a quarter of the screen or less.</summary>
     bool Small()
     {
-        if (_mini) return true; if (WindowState == WindowState.Maximized) return false; double w = ActualWidth, h = ActualHeight; if (Editing) return w < 1000; if (w < 820) return true; var i = new MI { size = Marshal.SizeOf<MI>() }; var hw = new System.Windows.Interop.WindowInteropHelper(this).Handle; if (hw == 0 || !GetMonitorInfo(MonitorFromWindow(hw, 2), ref i)) return false; double d = VisualTreeHelper.GetDpi(this).DpiScaleX; return w <= (i.wr - i.wl) / d * 0.55 && h <= (i.wb - i.wt) / d * 0.7;
+        if (_mini) return true; if (WindowState == WindowState.Maximized) return false; double w = ActualWidth, h = ActualHeight; if (Editing) return w < 1000; if (w < 820) return true; if (_tour is not null) return false; /* the tour points at the list and the sound tracks */ var i = new MI { size = Marshal.SizeOf<MI>() }; var hw = new System.Windows.Interop.WindowInteropHelper(this).Handle; if (hw == 0 || !GetMonitorInfo(MonitorFromWindow(hw, 2), ref i)) return false; double d = VisualTreeHelper.GetDpi(this).DpiScaleX; return w <= (i.wr - i.wl) / d * 0.55 && h <= (i.wb - i.wt) / d * 0.7;
     }
     void InitSide()
     {

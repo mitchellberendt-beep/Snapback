@@ -28,7 +28,7 @@ Snapback is made to replace your default video player. Open Settings with the ge
 <img src="docs/media/snapback-zoom-gameplay.gif" width="720" alt="Zooming in on a boss fight">
 
 ## Trim a clip for good
-Click **Trim** under a clip and cut out the boring parts. **Save as new clip** keeps the original. **Trim and replace** swaps it, and the original goes to the Recycle Bin. There's almost no quality loss, and every sound track is kept.
+Click **Trim** under a clip and cut out the boring parts, or drag the pieces into a new order. **Save as new clip** keeps the original. **Trim and replace** swaps it, and the original goes to the Recycle Bin. There's almost no quality loss, and every sound track is kept.
 
 ## Sort and find your clips
 - **Sort into game folders:** Snapback lists every move first. Nothing happens until you say so.

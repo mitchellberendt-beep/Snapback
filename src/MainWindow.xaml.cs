@@ -83,7 +83,7 @@ public partial class MainWindow : Window
         if (done) { _scrubbing = false; if (_resume) _v.Pause(false); }
     }
     void AfterSeek() { if (_want is { } w) { _want = null; _v!.Seek(w); } }
-    void SeekBy(double d) { if (_v is null || _path is null) return; _v.Seek(Math.Clamp(_v.Time + d, 0, Math.Max(0, _v.Duration - 0.05))); }
+    void SeekBy(double d) { if (_v is null || _path is null) return; if (Trimming) { TrimGo(TrimAt(_v.Time) + d, true); return; } _v.Seek(Math.Clamp(_v.Time + d, 0, Math.Max(0, _v.Duration - 0.05))); }
     void TogglePlay() { if (Editing) { Eng?.Toggle(); return; } if (_v is null || _path is null) return; if (Trimming && TrimAtEnd) { _v.Seek(_tp!.Clips[0].In); _v.Pause(false); } else if (_v.Eof) { _v.Seek(Bar.In ?? 0); _v.Pause(false); } else _v.Pause(!_v.Paused); UpdatePlay(); Flash(!_v.Paused); }
     void StepFrame(int d) { if (Editing) { Eng?.Step(d); return; } if (_v is null || _path is null) return; _v.Pause(true); _v.Command(d > 0 ? "frame-step" : "frame-back-step"); }
     HoverRow[] _docks = [];
