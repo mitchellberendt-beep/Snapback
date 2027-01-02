@@ -13,6 +13,13 @@ public sealed class Cam : IDisposable
     long _at; public long Seq { get; private set; } public int W { get; private set; } public int H { get; private set; } public string Problem { get; private set; } = "";
     public static bool Testing => Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1"; public static string KeyOf(Layer l) => l.Device + "|" + l.DeviceMode;
     public Cam(string dev, string mode) { _dev = dev; _mode = mode; _runs.TryGetValue(dev, out var old); var t = new Thread(() => { old?.Join(5000); Run(); }) { IsBackground = true, Name = "Camera", Priority = ThreadPriority.AboveNormal }; _runs[dev] = t; t.Start(); }
+    // Windows ends the reading program together with Snapback, also after a crash or End task, so a capture card is never left in use.
+    static readonly nint _job = Job();
+    static unsafe nint Job() { nint j = CreateJobObjectW(0, 0); byte* b = stackalloc byte[144]; new Span<byte>(b, 144).Clear(); *(uint*)(b + 16) = 0x2000; if (j == 0 || !SetInformationJobObject(j, 9, b, 144)) Store.Log("camera: no job"); return j; }
+    static void Tie(Process p) { try { if (_job != 0 && !AssignProcessToJobObject(_job, p.Handle)) Store.Log("camera: not tied"); } catch (InvalidOperationException) { } }
+    [System.Runtime.InteropServices.DllImport("kernel32")] static extern nint CreateJobObjectW(nint a, nint n);
+    [System.Runtime.InteropServices.DllImport("kernel32")] static extern unsafe bool SetInformationJobObject(nint j, int k, byte* i, int n);
+    [System.Runtime.InteropServices.DllImport("kernel32")] static extern bool AssignProcessToJobObject(nint j, nint p);
     static readonly ConcurrentDictionary<string, Thread> _runs = []; // The same device opens again only after it was let go of.
     /// <summary>A picture came in during the last second. If not, the layer is see-through.</summary>
     public bool Live => Seq > 0 && Win.Now - Interlocked.Read(ref _at) < 10_000_000;
@@ -28,7 +35,7 @@ public sealed class Cam : IDisposable
                     var all = Modes(_dev); var m = all.FirstOrDefault(x => x.Key == _mode) ?? Best(all); mat = m is null || m.Mjpeg || m.H < 720 ? "bt601" : "bt709"; var n = CultureDot(m?.Fps ?? 0);
                     input = "-fflags nobuffer -rtbufsize 200M -f dshow " + (m is null ? "" : (m.Mjpeg ? "-vcodec mjpeg " : m.Pix != "" ? $"-pixel_format {m.Pix} " : "") + $"-video_size {m.W}x{m.H} -framerate {n} ") + $"-i video=\"{_dev.Replace("\"", "")}\"";
                 }
-                if (_stop) return; using var p = _p = Process.Start(new ProcessStartInfo(Engine.Ff, $"-hide_banner -nostats -loglevel info {input} -an -vf scale=in_color_matrix={mat}:out_color_matrix=bt709:out_range=tv,format=nv12 -fps_mode passthrough -f rawvideo pipe:1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!; if (_stop) return; var size = new TaskCompletionSource<(int, int)>(); string last = "";
+                if (_stop) return; using var p = _p = Process.Start(new ProcessStartInfo(Engine.Ff, $"-hide_banner -nostats -loglevel info {input} -an -vf scale=in_color_matrix={mat}:out_color_matrix=bt709:out_range=tv,format=nv12 -fps_mode passthrough -f rawvideo pipe:1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!; Tie(p); if (_stop) return; var size = new TaskCompletionSource<(int, int)>(); string last = "";
                 var says = new Thread(() => { bool o = false; while (p.StandardError.ReadLine() is { } s) { if (s.StartsWith("Output #0")) o = true; if (o && Regex.Match(s, @"Video: rawvideo.*?[ ,](\d{2,5})x(\d{2,5})") is { Success: true } z) size.TrySetResult((int.Parse(z.Groups[1].Value), int.Parse(z.Groups[2].Value))); else if (s.Contains("rror") || s.Contains("ould not")) last = s; } size.TrySetResult((0, 0)); }) { IsBackground = true }; says.Start();
                 var (w, h) = size.Task.Result; if (w > 0) { lock (_l) { W = w; H = h; int n = w * h * 3 / 2; _now = new byte[n]; _next = new byte[n]; } var s = p.StandardOutput.BaseStream; while (!_stop) { s.ReadExactly(_next); lock (_l) { (_now, _next) = (_next, _now); Seq++; Interlocked.Exchange(ref _at, Win.Now); Problem = ""; } } }
                 else if (!_stop) { Problem = Plain(last); _wait = Problem == InUse; }

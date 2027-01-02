@@ -9,3 +9,4 @@ Zooming a timeline always stays on the orange line
 Space only plays and pauses. It never presses a button or switches tabs; Enter does that
 Turn a webcam or capture card off without losing its layer, so OBS or other software can use it
 Trim: drag split pieces into a new order. It saves with almost no quality loss and every sound track stays separate
+If Snapback is closed by force, your webcam or capture card is let go of right away
