@@ -22,7 +22,7 @@ public partial class MainWindow
         if (!S.Animations || !IsVisible || Video.ActualHeight < 60) return;
         if (_cue is null)
         {
-            _cueIcon = new TextBlock { FontFamily = Ui.Icons, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; _cueDisc = new Border { Background = Ui.B("#A6090D16"), Child = _cueIcon, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            _cueIcon = new TextBlock { FontFamily = Ui.Icons, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; _cueDisc = new Border { Background = Ui.Fix("#A6090D16"), Child = _cueIcon, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             _cue = new Popup { AllowsTransparency = true, StaysOpen = true, IsHitTestVisible = false, Placement = PlacementMode.Center, PlacementTarget = Video, Child = new Grid { Children = { _cueDisc } } }; _cue.Opened += (_, _) => Through(_cue);
         }
         double d = Math.Clamp(Video.ActualHeight * 0.12, 38, 76); _cueDisc.Width = _cueDisc.Height = d; _cueDisc.CornerRadius = new CornerRadius(d / 2); _cueIcon.FontSize = d * 0.42; _cueIcon.Text = playing ? "\uE768" : "\uE769"; _cueIcon.Margin = new Thickness(playing ? d * 0.05 : 0, 0, 0, 0); var g = (Grid)_cue.Child; g.Width = g.Height = d * 1.35;
@@ -40,7 +40,7 @@ public partial class MainWindow
     {
         if (to == _gripTo) return; _gripTo = to; if (_grip is null)
         {
-            _gripBar = new Border { Width = 5, CornerRadius = new CornerRadius(2.5), Background = Ui.B("#C3CAD6"), BorderBrush = Ui.B("#66000000"), BorderThickness = new Thickness(0.5), Opacity = 0 };
+            _gripBar = new Border { Width = 5, CornerRadius = new CornerRadius(2.5), Background = Ui.Fix("#C3CAD6"), BorderBrush = Ui.Fix("#66000000"), BorderThickness = new Thickness(0.5), Opacity = 0 };
             _grip = new Popup { AllowsTransparency = true, StaysOpen = true, IsHitTestVisible = false, Placement = PlacementMode.Relative, PlacementTarget = Root, Child = _gripBar }; _grip.Opened += (_, _) => Through(_grip);
         }
         if (to > 0 && !_grip.IsOpen) { double t = TopBar.IsVisible ? TopBar.ActualHeight : 0, h = Math.Clamp((Root.ActualHeight - t) * 0.16, 40, 84); _gripBar.Height = h; _grip.HorizontalOffset = 5; _grip.VerticalOffset = t + (Root.ActualHeight - t) * 0.44 - h / 2; _grip.IsOpen = true; }

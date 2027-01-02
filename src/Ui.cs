@@ -11,7 +11,13 @@ namespace Snapback;
 
 public static class Ui
 {
-    public static Brush B(string hex) { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(hex)!; b.Freeze(); return b; }
+    /// <summary>A colour that follows the theme.</summary>
+    public static Brush B(string hex) { if (Application.Current?.Dispatcher.CheckAccess() != true) return Fix(hex); if (_follow.TryGetValue(hex, out var k)) return k; var b = new SolidColorBrush(); System.Windows.Data.BindingOperations.SetBinding(b, SolidColorBrush.ColorProperty, new System.Windows.Data.Binding("C") { Source = Tone.Of(hex) }); return _follow[hex] = b; }
+    static readonly Dictionary<string, Brush> _follow = [];
+    /// <summary>Read a template written as text, with its colours made to follow the theme.</summary>
+    public static object Xaml(string x) => System.Windows.Markup.XamlReader.Parse(System.Text.RegularExpressions.Regex.Replace(x, "(Foreground|Background|BorderBrush|Value|Fill)='(#[0-9A-Fa-f]{6,8})'", m => { string k = "hue" + m.Groups[2].Value[1..]; var r = Application.Current.Resources; if (!r.Contains(k)) r[k] = B(m.Groups[2].Value); return $"{m.Groups[1].Value}='{{StaticResource {k}}}'"; }));
+    /// <summary>A colour that stays the same in every theme, for things drawn on video, on clips, or as a signal.</summary>
+    public static Brush Fix(string hex) { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(hex)!; b.Freeze(); return b; }
     public static Brush R(string key) => (Brush)Application.Current.Resources[key];
     public static readonly Brush[] TrackColor = [B("#7F9CF5"), B("#58B889"), B("#E0A458"), B("#C27FD8"), B("#E07A6B"), B("#8A93A3"), B("#8A93A3"), B("#8A93A3")];
     public static readonly FontFamily Icons = new("Segoe Fluent Icons, Segoe MDL2 Assets");
@@ -30,7 +36,7 @@ public static class Ui
     public static void Popup(IEnumerable<object> items) { var c = new ContextMenu(); foreach (var i in items) c.Items.Add(i); c.Placement = PlacementMode.MousePoint; c.Opened += (_, _) => Motion.In(c, 0, -5, 110); c.Closed += (_, _) => MenuOpen = false; MenuOpen = true; c.IsOpen = true; }
 
     [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
-    public static void DarkTitle(Window w) { var h = new WindowInteropHelper(w).EnsureHandle(); int on = 1, col = 0x00170E0A; DwmSetWindowAttribute(h, 20, ref on, 4); DwmSetWindowAttribute(h, 35, ref col, 4); }
+    public static void DarkTitle(Window w) { var h = new WindowInteropHelper(w).EnsureHandle(); var c = Theme.Bg; int on = Theme.IsLight ? 0 : 1, col = c.B << 16 | c.G << 8 | c.R; DwmSetWindowAttribute(h, 20, ref on, 4); DwmSetWindowAttribute(h, 35, ref col, 4); }
 
     public static Window Dialog(Window owner, string title, double width)
     {

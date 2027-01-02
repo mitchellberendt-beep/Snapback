@@ -37,7 +37,7 @@ public sealed class Timeline : FrameworkElement
     public Timeline() { ClipToBounds = true; AllowDrop = true; Focusable = false; _head = new Head(this); AddVisualChild(_head); Loaded += (_, _) => { if (Window.GetWindow(this) is { } w) { w.PreviewKeyDown -= CtrlKey; w.PreviewKeyDown += CtrlKey; w.PreviewKeyUp -= CtrlKey; w.PreviewKeyUp += CtrlKey; } }; }
     sealed class Head(Timeline t) : FrameworkElement
     {
-        static readonly Brush Red = Ui.B("#F05B4F"), Lit = Ui.B("#FF8557");
+        static readonly Brush Red = Ui.Fix("#F05B4F"), Lit = Ui.Fix("#FF8557");
         protected override void OnRender(DrawingContext d) { if (t.Band(t._over) is { Height: > 0 } o) d.DrawRectangle(t._overB, null, o); t.DrawTake(d); double x = Math.Round(t.X(t.Position)) + 0.5; if (x < -8 || x > t.ActualWidth + 8) return; var red = t._hot ? Lit : Red; double w = t._hot ? 2.5 : 1.5; d.DrawRectangle(red, null, new Rect(x - w / 2, 0, w, t.ActualHeight)); d.DrawGeometry(red, null, Geometry.Parse($"M{Mpv.N(x - 6)},0 L{Mpv.N(x + 6)},0 L{Mpv.N(x + 6)},8 L{Mpv.N(x)},15 L{Mpv.N(x - 6)},8 Z")); }
     }
     // The track under the mouse lights up a little: 0 is the picture, then each sound track, then the added audio.
@@ -55,7 +55,7 @@ public sealed class Timeline : FrameworkElement
 
     // ---- a voice being recorded: it grows from the playhead, on a row nothing else is using
     public Recorder? Take; public double TakeAt, TakeLag; int _takeRow; double TakeEnd => TakeAt + Math.Max(0, Take!.Now - TakeLag); Rect TakeBox => new(X(TakeAt), MusicY + _takeRow * MusicH, Math.Max(3, (TakeEnd - TakeAt) * Pps), MusicH);
-    static readonly Brush TakeB = Ui.B("#6B2530"), TakeWave = Ui.B("#FF9A92"), TakeDot = Ui.B("#FF4B55");
+    static readonly Brush TakeB = Ui.Fix("#6B2530"), TakeWave = Ui.Fix("#FF9A92"), TakeDot = Ui.Fix("#FF4B55");
     public void ShowTake() { if (Take is not null) BringIntoView(new Rect(0, MusicY + _takeRow * MusicH, 10, MusicH)); }
     public void Pulse(bool playing) { if (Take is null) return; if (!playing && ActualWidth > 0 && X(TakeEnd) > ActualWidth - 30) { Scroll = TakeEnd * Pps; Sync(); InvalidateVisual(); } _head.InvalidateVisual(); }
     void DrawTake(DrawingContext d)
@@ -91,10 +91,10 @@ public sealed class Timeline : FrameworkElement
     Rect RA(AudioClip a) => new(X(a.Start), MusicY + _row.GetValueOrDefault(a) * MusicH, Math.Max(1, a.Length * Pps), MusicH);
 
     // ---------------------------------------------------------------- drawing
-    static readonly Brush Bg = Ui.B("#1A202C"), Ruler = Ui.B("#2B3445"), LaneA = Ui.B("#202836"), LaneB = Ui.B("#273041"), Vid = Ui.B("#2C639F"), VidTop = Ui.B("#28558C"), Off = Ui.B("#38445B"), Mus = Ui.B("#3B5E4A"), White = Ui.B("#E8EAED"), Dim = Ui.B("#B7C1D4"), SelFill = Ui.B("#30E0A458"), Amber = Ui.B("#E0A458"), Shade = Ui.B("#90101114"), WaveMus = Ui.B("#8FD6AE"), DropB = Ui.B("#304FB3D9");
-    static Pen Pn(string c, double w) { var p = new Pen(Ui.B(c), w); p.Freeze(); return p; }
-    static readonly Brush MarkB = Ui.B("#5FD0E8"); static readonly Pen MarkPen = Pn("#8C5FD0E8", 1), Grid = Pn("#36435C", 1), Edge = Pn("#10151F", 1), SelPen = Pn("#FFD27A", 2), FadePen = Pn("#E8EAED", 1.2), Snap = Pn("#FFD27A", 1), Ins = Pn("#4FB3D9", 3);
-    static readonly Brush GapB = Ui.B("#70090C12"); static readonly Pen GapPen = Dash(); static Pen Dash() { var p = new Pen(Ui.B("#7385A6"), 1) { DashStyle = new DashStyle([4, 4], 0) }; p.Freeze(); return p; }
+    static readonly Brush Bg = Ui.B("#1A202C"), Ruler = Ui.B("#2B3445"), LaneA = Ui.B("#202836"), LaneB = Ui.B("#273041"), Vid = Ui.Fix("#2C639F"), VidTop = Ui.Fix("#28558C"), Off = Ui.Fix("#38445B"), Mus = Ui.Fix("#3B5E4A"), White = Ui.Fix("#E8EAED"), Dim = Ui.B("#B7C1D4"), SelFill = Ui.Fix("#30E0A458"), Amber = Ui.Fix("#E0A458"), Shade = Ui.Fix("#90101114"), WaveMus = Ui.Fix("#8FD6AE"), DropB = Ui.Fix("#304FB3D9");
+    static Pen Pn(string c, double w, bool follow = false) { var p = new Pen(follow ? Ui.B(c) : Ui.Fix(c), w); if (p.CanFreeze) p.Freeze(); return p; }
+    static readonly Brush MarkB = Ui.Fix("#5FD0E8"); static readonly Pen MarkPen = Pn("#8C5FD0E8", 1), Grid = Pn("#36435C", 1, true), Edge = Pn("#10151F", 1, true), SelPen = Pn("#FFD27A", 2), FadePen = Pn("#E8EAED", 1.2), Snap = Pn("#FFD27A", 1), Ins = Pn("#4FB3D9", 3);
+    static readonly Brush GapB = Ui.B("#70090C12"); static readonly Pen GapPen = Dash(); static Pen Dash() { var p = new Pen(Ui.B("#7385A6"), 1) { DashStyle = new DashStyle([4, 4], 0) }; return p; }
     static readonly Typeface Face = new(Caps.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), Bold = new(Caps.Font, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), Hint = new(Caps.Slant, FontStyles.Italic, FontWeights.Normal, FontStretches.Normal), IconFace = new(Ui.Icons, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     FormattedText Tx(string s, double size, Brush b, Typeface? f = null, double max = 0) { var t = new FormattedText(s, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, f ?? Face, size, b, VisualTreeHelper.GetDpi(this).PixelsPerDip); if (max > 0) { t.MaxTextWidth = max; t.MaxLineCount = 1; t.Trimming = TextTrimming.CharacterEllipsis; } return t; }
 
@@ -168,7 +168,7 @@ public sealed class Timeline : FrameworkElement
         d.DrawLine(Edge, new Point(r.Right, r.Top), new Point(r.Right, r.Bottom));
         if (Selected == c) d.DrawRoundedRectangle(null, SelPen, new Rect(r.Left + 1, r.Top + 1, Math.Max(1, r.Width - 2), r.Height - 2), 3, 3);
     }
-    static readonly Brush BtnB = Ui.B("#50FFFFFF"), BtnOn = Ui.B("#E0A458"), BtnHot = Ui.B("#4FB3D9"), Ink = Ui.B("#0A1128"), TransB = Ui.B("#C0101A3C"), OverB = Ui.B("#4B3A9A"), OverT = Ui.B("#33286E"); static readonly Pen TransPen = Pn("#8FB4FF", 1.6), DiaPen = Pn("#0A1128", 1);
+    static readonly Brush BtnB = Ui.Fix("#50FFFFFF"), BtnOn = Ui.Fix("#E0A458"), BtnHot = Ui.Fix("#4FB3D9"), Ink = Ui.Fix("#0A1128"), TransB = Ui.Fix("#C0101A3C"), OverB = Ui.Fix("#4B3A9A"), OverT = Ui.Fix("#33286E"); static readonly Pen TransPen = Pn("#8FB4FF", 1.6), DiaPen = Pn("#0A1128", 1);
     static (Rect crop, Rect fx) Btns(Rect r, double ovR) { double x = r.Right - ovR - 4; return (new Rect(x - 45, r.Top + 2.5, 21, 15), new Rect(x - 21, r.Top + 2.5, 21, 15)); }
     void Mini(DrawingContext d, Rect r, string icon, bool used, bool hot, string? word = null) { d.DrawRoundedRectangle(hot ? BtnHot : used ? BtnOn : BtnB, null, r, 3, 3); var t = Tx(word ?? icon, word is null ? 11 : 10.5, used || hot ? Ink : White, word is null ? IconFace : new Typeface(Caps.Font, FontStyles.Italic, FontWeights.Bold, FontStretches.Normal)); d.DrawText(t, new Point(r.X + (r.Width - t.Width) / 2, r.Y + (r.Height - t.Height) / 2)); }
     public static void Dia(DrawingContext d, double x, double y, double s, Brush b, Pen? p = null) { var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(new Point(x, y - s), true, true); c.LineTo(new Point(x + s, y), true, false); c.LineTo(new Point(x, y + s), true, false); c.LineTo(new Point(x - s, y), true, false); } g.Freeze(); d.DrawGeometry(b, p ?? DiaPen, g); }
@@ -180,7 +180,7 @@ public sealed class Timeline : FrameworkElement
         Curve(true, r); Curve(false, r); if (r.Width > 26) { double s = 24; var b = new Rect(r.X + (r.Width - s) / 2, r.Y + (r.Height - s) / 2 - (r.Width > 64 ? 6 : 0), s, s); d.DrawRoundedRectangle(OverB, TransPen, b, 6, 6); var ic = Tx(t.Icon, 13, White, IconFace); d.DrawText(ic, new Point(b.X + (s - ic.Width) / 2, b.Y + (s - ic.Height) / 2)); } if (r.Width > 64) { var n = Tx(t.Name, 10.5, White, null, r.Width - 6); d.DrawText(n, new Point(r.X + (r.Width - n.Width) / 2, r.Bottom - 20)); }
         d.Pop(); var lanes = new Rect(r.X, r.Bottom, r.Width, LaneY(Lanes)); d.PushOpacity(0.55); Curve(true, lanes); Curve(false, lanes); d.Pop(); if (Selected is TransSel q2 && q2.B == c) d.DrawRectangle(null, SelPen, new Rect(r.X + 1, r.Y + 1, Math.Max(1, r.Width - 2), r.Height - 2));
     }
-    static readonly Brush FxB = Ui.B("#FF8FB8");
+    static readonly Brush FxB = Ui.Fix("#FF8FB8");
     void DrawOver(DrawingContext d, double W)
     {
         d.DrawRectangle(LaneA, null, new Rect(0, RulerH, W, OverH)); if (P.Length <= 0) return; double x0 = X(0), x1 = X(P.Length); int n = 0;
@@ -314,7 +314,7 @@ public sealed class Timeline : FrameworkElement
         var g = new StreamGeometry(); using (var s = g.Open()) { s.BeginFigure(new Point(x, r.Top), false, false); int n = 0; for (double y = r.Top + 5; y <= r.Bottom; y += 5) s.LineTo(new Point(x + (n++ % 2 == 0 ? 3 : -3), y), true, true); } d.DrawGeometry(null, WaveBack, g); d.DrawGeometry(null, WavePen, g); if (!live || !_moved) return;
         var t = Tx($"{c.Speed:0.00}×  {(c.Speed > 1.004 ? "faster" : c.Speed < 0.996 ? "slower" : "normal")}   {Ui.Time(c.Length)}", 12, White, Bold); double w = t.Width + 18, bx = Math.Clamp(m == M.StretchL ? x + 9 : x - w - 9, 4, Math.Max(4, ActualWidth - w - 4)), by = r.Top + VideoH / 2 - 12; d.DrawRoundedRectangle(BadgeB, WavePen, new Rect(bx, by, w, 24), 5, 5); d.DrawText(t, new Point(bx + 9, by + 12 - t.Height / 2));
     }
-    static readonly Pen WavePen = new(Ui.B("#FFC36B"), 1.6) { LineJoin = PenLineJoin.Round }, WaveBack = new(Ui.B("#B0000000"), 4) { LineJoin = PenLineJoin.Round }; static readonly Brush BadgeB = Ui.B("#E6141822");
+    static readonly Pen WavePen = new(Ui.Fix("#FFC36B"), 1.6) { LineJoin = PenLineJoin.Round }, WaveBack = new(Ui.Fix("#B0000000"), 4) { LineJoin = PenLineJoin.Round }; static readonly Brush BadgeB = Ui.Fix("#E6141822");
     public void Drag(Point p)
     {
         if (!_moved && Math.Abs(p.X - _down.X) < 3 && _m is not M.Range) return; if (_m == M.Pick) { if (Math.Abs(p.X - _down.X) < 5) return; Range = null; _rangeFrom = OnFrame(SnapTo(T(_down.X), null)); _m = M.Range; _byDrag = true; if (Selected is not null) { Selected = null; SelectionChanged?.Invoke(); } } _moved = true; double dt = (p.X - _down.X) / Pps; _snapX = -1; if (Slim && _m is M.L or M.R) { SlimEdge(dt); InvalidateVisual(); return; }
@@ -414,7 +414,7 @@ public sealed class Timeline : FrameworkElement
     {
         var key = string.Join("|", files); if (key == _dropKey) return; _dropKey = key; _drop.Clear(); foreach (var f in files.Where(f => audio ? Paths.IsAudio(f) : Paths.IsVideo(f)).OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)) try { var m = await MediaInfo.Probe(f); if (_dropKey != key) return; _drop.Add(new(f, m.Duration, m.Width, m.Height)); InvalidateVisual(); } catch { }
     }
-    static readonly Brush ComingB = Ui.B("#D01F5C86"); static readonly Pen ComingP = Pn("#6FD3FF", 2);
+    static readonly Brush ComingB = Ui.Fix("#D01F5C86"); static readonly Pen ComingP = Pn("#6FD3FF", 2);
     void DrawDrop(DrawingContext d)
     {
         double x = _dropAudio ? _dropX : _insert >= 0 ? X(P.StartOf(_insert)) : X(0); if (_drop.Count == 0) { d.DrawRectangle(DropB, null, new Rect(x, MusicY, 160, MusicH)); return; }

@@ -171,16 +171,16 @@ public sealed class RenderWindow
 public partial class MainWindow
 {
     // ------------------------------------------------------------ the Render queue tab
-    RenderQueue? _rq; bool _queueOn;
-    void ShowQueue(bool on, bool help = false)
+    RenderQueue? _rq; bool _queueOn, _capOn;
+    void ShowQueue(bool on, bool help = false, bool cap = false)
     {
-        if (on == _queueOn && (!on || help == _helpOn)) return; if (on && !_queueOn) { _files.EndPeek(); if (_full) FullScreen(false); if (_mini) Mini(false); _v?.Pause(true); Eng?.Pause(); }
-        _queueOn = on; _helpOn = on && help; ViewStage.Visibility = on || Editing ? Visibility.Hidden : Visibility.Visible; EditStage.Visibility = on || !Editing ? Visibility.Hidden : Visibility.Visible;
-        if (on) { FrameworkElement pg = help ? _help ??= new HelpPage(this) : _rq ??= new RenderQueue(this, (DataTemplate)FindResource("JobRow")); QueuePage.Child = pg; QueuePage.Visibility = Visibility.Visible; if (!help) _rq!.Shown(); Motion.In(pg, 0, 12, 170); } else QueuePage.Visibility = Visibility.Collapsed;
+        if (on == _queueOn && (!on || help == _helpOn && cap == _capOn)) return; if (on && !_queueOn) { _files.EndPeek(); if (_full) FullScreen(false); if (_mini) Mini(false); _v?.Pause(true); Eng?.Pause(); }
+        _queueOn = on; _helpOn = on && help; _capOn = on && cap; ViewStage.Visibility = on || Editing ? Visibility.Hidden : Visibility.Visible; EditStage.Visibility = on || !Editing ? Visibility.Hidden : Visibility.Visible;
+        if (on) { FrameworkElement pg = cap ? CapturePage() : help ? _help ??= new HelpPage(this) : _rq ??= new RenderQueue(this, (DataTemplate)FindResource("JobRow")); QueuePage.Child = pg; QueuePage.Visibility = Visibility.Visible; if (!help && !cap) _rq!.Shown(); Motion.In(pg, 0, 12, 170); } else QueuePage.Visibility = Visibility.Collapsed;
         ((UIElement)Heading.Parent).Visibility = on ? Visibility.Hidden : Visibility.Visible; MoveTab(true);
     }
     /// <summary>Back to whatever the queue was opened over.</summary>
-    void LeaveQueue() { if (!_queueOn) return; ShowQueue(false); _quiet = true; (Editing ? TabEdit : _final ? TabFinal : TabView).IsChecked = true; _quiet = false; MoveTab(true); }
+    void LeaveQueue() { if (!_queueOn) return; if (BothOff) { S.HideTab = "edit"; S.Save(); ApplyModes(); } ShowQueue(false); _quiet = true; (Editing ? TabEdit : _final ? TabFinal : TabView).IsChecked = true; _quiet = false; MoveTab(true); }
     /// <summary>Make room for the player. With View off, only a finished render needs it.</summary>
     void LeaveEdit() { if (!Editing) return; if (NoView) SwitchTab(false); else TabView.IsChecked = true; }
     void RenderQueue_Click(object _, RoutedEventArgs e) => TabQueue.IsChecked = true;

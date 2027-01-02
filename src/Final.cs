@@ -33,7 +33,7 @@ public partial class MainWindow
     }
     void PickTab()
     {
-        if (Reroute()) return; StopRecording(); if (TabQueue.IsChecked == true) { ShowQueue(true); return; } if (TabHelp.IsChecked == true) { ShowQueue(true, true); return; } ShowQueue(false);
+        if (Reroute()) return; StopRecording(); if (TabQueue.IsChecked == true) { ShowQueue(true); return; } if (TabHelp.IsChecked == true) { ShowQueue(true, true); return; } if (TabCap.IsChecked == true) { ShowQueue(true, false, true); return; } ShowQueue(false);
         if (TabEdit.IsChecked != true) { SwitchTab(false); Swap(TabFinal.IsChecked == true); return; }
         if (!_final) { SwitchTab(true); return; }
         // A finished render is not something to put on the timeline, so the edit is left as it is.

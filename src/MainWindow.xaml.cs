@@ -26,7 +26,7 @@ public partial class MainWindow : Window
         _pending = open; _openedWithClip = open is not null; FileSlot.Content = _files; TabQueue.SizeChanged += (_, _) => MoveTab(false);
         if (S.Bounds is { Length: 4 } b && b[0] + 100 < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth && b[0] + b[2] - 100 > SystemParameters.VirtualScreenLeft && b[1] >= SystemParameters.VirtualScreenTop - 10 && b[1] + 60 < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight) { WindowStartupLocation = WindowStartupLocation.Manual; Left = b[0]; Top = b[1]; Width = Math.Max(500, b[2]); Height = Math.Max(400, b[3]); }
         else WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        StateChanged += (_, _) => FitFrame(); SizeChanged += (_, _) => { BrandName.Visibility = ActualWidth < 1130 ? Visibility.Collapsed : Visibility.Visible; }; if (S.Maximized && ShowActivated) WindowState = WindowState.Maximized; FitFrame();
+        StateChanged += (_, _) => FitFrame(); SizeChanged += (_, _) => { BrandName.Visibility = ActualWidth < 1230 ? Visibility.Collapsed : Visibility.Visible; HelpWord.Visibility = ActualWidth < 1060 ? Visibility.Collapsed : Visibility.Visible; }; if (S.Maximized && ShowActivated) WindowState = WindowState.Maximized; FitFrame();
         SourceInitialized += (_, _) => Ui.DarkTitle(this); InitSide(); Vol.Value = EditVol.Value = S.Volume; BtnLoop.IsChecked = S.Loop;
         foreach (var s in new[] { 0.25, 0.5, 0.75, 1, 1.5, 2 }) { var t = new ToggleButton { Content = s.ToString("0.##") + "×", Style = (Style)FindResource("Flat"), Tag = s, IsChecked = s == 1, Padding = new Thickness(7, 4, 7, 4), FontSize = 12, ToolTip = "Playback speed" }; t.Click += (_, _) => SetSpeed(s); SpeedRow.Children.Add(t); }
         _docks = [new(PlayRow, 0.15, 6), new(SpeedRow, 0.2, 7), new(ClipBtns, 0.16, 6), new(SizeRow, 0.16, 6), new(TrackRow, 0.06, 4), new(TagRow, 0.07, 4)]; CtlRow.SizeChanged += (_, _) => { Space(); Soon("tags", BuildTags, 120); };
@@ -64,7 +64,7 @@ public partial class MainWindow : Window
     /// <summary>Slide the line under the tabs to the current one.</summary>
     void MoveTab(bool animate)
     {
-        var tab = _helpOn ? TabHelp : _queueOn ? TabQueue : Editing ? TabEdit : _final ? TabFinal : TabView; double x = tab.TranslatePoint(new Point(), (UIElement)tab.Parent).X + 16, w = Math.Max(0, tab.ActualWidth - 32); int ms = animate && S.Animations ? 170 : 0;
+        var tab = _capOn ? TabCap : _helpOn ? TabHelp : _queueOn ? TabQueue : Editing ? TabEdit : _final ? TabFinal : TabView; bool line = tab != TabHelp && tab != TabQueue && tab.IsVisible; double x = line ? tab.TranslatePoint(new Point(), TabBox).X + 16 : TabAt.X, w = line ? Math.Max(0, tab.ActualWidth - 32) : 0; int ms = animate && S.Animations ? 170 : 0; TabGroup.Width = TabTrio.ActualWidth > 0 ? TabTrio.ActualWidth : 0; TabGroup.Visibility = TabTrio.ActualWidth > 0 ? Visibility.Visible : Visibility.Collapsed;
         TabAt.BeginAnimation(TranslateTransform.XProperty, Motion.To(x, ms)); TabLine.BeginAnimation(WidthProperty, Motion.To(w, ms, animate ? TabLine.ActualWidth : w));
     }
     async void Probe(string path) { try { var m = await MediaInfo.Probe(path); if (_path == path) { _info = m; BuildTracks(); UpdateClip(); } } catch (Exception e) { Log.Write("probe: " + e.Message); } }
@@ -325,11 +325,11 @@ public partial class MainWindow : Window
     void OnKey(object _, KeyEventArgs e)
     {
         if (Keyboard.FocusedElement is TextBox) return; var k = e.Key == Key.System ? e.SystemKey : e.Key; if (_tour is { } tr && k == Key.Escape) { e.Handled = true; tr.End(false); return; } bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt); if (alt) return; e.Handled = true; if (k == Key.R && e.IsRepeat) return; if (ctrl && k is Key.D0 or Key.NumPad0 && ctrl) { (Editing ? _ze : _zv).Reset(); return; }
-        if (_queueOn) { if (k == Key.Escape) LeaveQueue(); else if (ctrl && k == Key.Tab) TabView.IsChecked = true; else if (ctrl && k == Key.E) Export_Click(this, e); else e.Handled = false; return; } // nothing here may touch the clip underneath
+        if (_queueOn) { if (k == Key.Escape) LeaveQueue(); else if (ctrl && k == Key.Tab) NextTab(); else if (ctrl && k == Key.E) Export_Click(this, e); else e.Handled = false; return; } // nothing here may touch the clip underneath
         if (Trimming && TrimKey(k, ctrl)) return;
         if (ctrl)
         {
-            switch (k) { case Key.Tab: (Editing ? TabView : TabEdit).IsChecked = true; return; case Key.E: Export_Click(this, e); return; case Key.B: Files_Click(this, e); return; case Key.O when !Editing: OpenDialog(); return; }
+            switch (k) { case Key.Tab: NextTab(); return; case Key.E: Export_Click(this, e); return; case Key.B: Files_Click(this, e); return; case Key.O when !Editing: OpenDialog(); return; }
             if (Editing && EditKey(k, true)) return; e.Handled = false; return;
         }
         if (Editing && EditKey(k, false)) return;

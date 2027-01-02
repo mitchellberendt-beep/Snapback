@@ -75,23 +75,27 @@ public partial class MainWindow
     }
 
     // ------------------------------------------------------------ only View, or only Edit
-    /// <summary>One setting names the tab that is off, so both can never be. The tour shows both.</summary>
-    bool NoView => S.HideTab == "view" && _tour is null; bool NoEdit => S.HideTab == "edit" && _tour is null;
+    /// <summary>One setting names the tabs that are off. At least one of the three always stays. The tour shows them all. With only Capture on, View waits underneath and comes back when a clip is opened.</summary>
+    bool Off(string tab) => _tour is null && S.HideTab.Split(',').Contains(tab); bool BothOff => Off("view") && Off("edit"); bool NoView => Off("view") && !BothOff; bool NoEdit => Off("edit");
     void InitModes()
     {
-        TabView.MouseRightButtonUp += (_, e) => { e.Handled = true; Ui.Popup(ModeItems()); }; TabEdit.MouseRightButtonUp += (_, e) => { e.Handled = true; Ui.Popup(ModeItems()); }; BtnShowTab.Click += (_, _) => SetModes(""); ApplyModes();
+        foreach (var t in new[] { TabView, TabEdit, TabCap }) t.MouseRightButtonUp += (_, e) => { e.Handled = true; Ui.Popup(ModeItems()); }; BtnShowTab.Click += (_, _) => { if (S.HideTab.Contains(',')) Ui.Popup(ModeItems()); else SetModes(""); }; ApplyModes();
     }
-    static readonly (string id, string text)[] Modes = [("", "View and Edit"), ("edit", "Only View"), ("view", "Only Edit")];
-    List<object> ModeItems() => [.. Modes.Select(m => (object)Ui.Item("", m.text, null, () => SetModes(m.id), true, S.HideTab == m.id))];
+    public static readonly (string id, string text)[] Modes = [("view", "View"), ("edit", "Edit"), ("capture", "Capture")];
+    List<object> ModeItems()
+    {
+        var off = S.HideTab.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(); var l = new List<object>(); foreach (var (id, text) in Modes) { bool on = !off.Contains(id); l.Add(Ui.Item("", "Show " + text, null, () => SetModes(string.Join(",", on ? off.Append(id) : off.Where(o => o != id))), !on || off.Count < 2, on)); } return l;
+    }
     void SetModes(string hide)
     {
-        S.HideTab = hide; S.Save(); ApplyModes(); Say(hide == "view" ? "View is off. + View brings it back." : hide == "edit" ? "Edit is off. + Edit brings it back." : "View and Edit are both on");
+        S.HideTab = hide; S.Save(); ApplyModes(); var gone = Modes.Where(m => Off(m.id)).Select(m => m.text).ToList(); Say(gone.Count == 0 ? "View, Edit and Capture are all on" : string.Join(" and ", gone) + (gone.Count == 1 ? " is off. The + button brings it back." : " are off. The + button brings them back."));
     }
     void ApplyModes()
     {
-        TabView.Visibility = NoView ? Visibility.Collapsed : Visibility.Visible; TabEdit.Visibility = NoEdit ? Visibility.Collapsed : Visibility.Visible; BtnShowTab.Visibility = NoView || NoEdit ? Visibility.Visible : Visibility.Collapsed; BtnShowTab.Content = NoView ? "+ View" : "+ Edit"; BtnShowTab.ToolTip = NoView ? "Turn the View tab back on" : "Turn the Edit tab back on";
+        var gone = Modes.Where(m => Off(m.id)).Select(m => m.text).ToList(); TabView.Visibility = Off("view") ? Visibility.Collapsed : Visibility.Visible; TabEdit.Visibility = Off("edit") ? Visibility.Collapsed : Visibility.Visible; TabCap.Visibility = Off("capture") ? Visibility.Collapsed : Visibility.Visible; BtnShowTab.Visibility = gone.Count > 0 ? Visibility.Visible : Visibility.Collapsed; BtnShowTab.Content = gone.Count == 1 ? "+ " + gone[0] : "+ Tabs"; BtnShowTab.ToolTip = gone.Count == 1 ? $"Turn the {gone[0]} tab back on" : "Choose which tabs to show";
+        if (_capOn && Off("capture")) { LeaveQueue(); } else if (BothOff && !_queueOn) TabCap.IsChecked = true;
         if (!_queueOn && NoEdit && Editing) TabView.IsChecked = true; else if (!_queueOn && NoView && !Editing && !_final) ToEdit(); else if (_queueOn && NoEdit && Editing) SwitchUnder(false); else if (_queueOn && NoView && !Editing && !_final) SwitchUnder(true);
-        ((FrameworkElement)TabView.Parent).UpdateLayout(); MoveTab(false); if (Editing) { _tabSig = ""; BuildTabs(); }
+        TabBox.UpdateLayout(); MoveTab(false); if (Editing) { _tabSig = ""; BuildTabs(); }
     }
     /// <summary>Change what is underneath the Render Queue or Help page without leaving it.</summary>
     void SwitchUnder(bool edit) { var keep = _path; if (edit) _path = null; SwitchTab(edit); _path = keep; ViewStage.Visibility = EditStage.Visibility = Visibility.Hidden; }
@@ -101,6 +105,8 @@ public partial class MainWindow
         if (TabView.IsChecked == true && NoView) { if (Editing) TabEdit.IsChecked = true; else { LeaveQueue(); ToEdit(); } return true; }
         if (TabEdit.IsChecked == true && NoEdit) { TabView.IsChecked = true; return true; } return false;
     }
+    /// <summary>Ctrl+Tab goes round the tabs that are on.</summary>
+    void NextTab() { var on = new[] { TabView, TabEdit, TabCap }.Where(t => t.Visibility == Visibility.Visible).ToList(); int i = on.IndexOf(_capOn ? TabCap : _queueOn ? TabCap : Editing ? TabEdit : TabView); on[(i + 1) % on.Count].IsChecked = true; }
     /// <summary>With View off, a clip that is opened goes to the timeline.</summary>
     void OpenInEdit(string path) { ToEdit(); if (Paths.IsVideo(path)) TakeIn(path); else AddToTimeline([path]); }
 }

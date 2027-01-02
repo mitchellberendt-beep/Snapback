@@ -30,8 +30,8 @@ public partial class MainWindow
     {
         // Picked tags are filled with their color and a check. Everything else stays gray, so what this clip is stands out.
         var s = new StackPanel { Orientation = Orientation.Horizontal }; var quiet = Ui.B("#8B95A7");
-        if (on) s.Children.Add(new TextBlock { Text = "\uE73E", FontFamily = Ui.Icons, FontSize = 10.5, Foreground = Brushes.White, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-        s.Children.Add(new TextBlock { Text = name, FontSize = 12, FontWeight = on ? FontWeights.Bold : FontWeights.Normal, Foreground = on ? Brushes.White : quiet, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (on) s.Children.Add(new TextBlock { Text = "\uE73E", FontFamily = Ui.Icons, FontSize = 10.5, Foreground = Ui.R("Fg"), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+        s.Children.Add(new TextBlock { Text = name, FontSize = 12, FontWeight = on ? FontWeights.Bold : FontWeights.Normal, Foreground = on ? Ui.R("Fg") : quiet, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis });
         var b = new Button { Style = (Style)FindResource("Flat"), Content = s, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(3, 0, 3, 0), BorderThickness = new Thickness(1), Background = on ? new SolidColorBrush(Color.FromArgb(0x78, c.R, c.G, c.B)) : Ui.B("#0EFFFFFF"), BorderBrush = on ? new SolidColorBrush(c) : Ui.B("#24FFFFFF"), ToolTip = tip }; b.Click += (_, _) => a(); return b;
     }
     public void TagClip(string p, string? name) { Games.Set(p, name); if (p == _path) { _rec = Library.I.Get(p); UpdateClip(); } Say(name is null ? "Back to the folder's game" : name.Length == 0 ? "Tag removed" : $"Tagged {name}"); }

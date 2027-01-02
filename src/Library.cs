@@ -43,7 +43,7 @@ public sealed class Settings
     public double Volume { get; set; } = 1;
     /// <summary>The microphone for voice recording. Empty means the one Windows uses. The name is kept to say which one is missing.</summary>
     public string MicId { get; set; } = ""; public string MicName { get; set; } = ""; public bool MicMutes { get; set; }
-    /// <summary>The tab that is switched off: "view", "edit" or nothing. There is only room for one, so there is always a tab left.</summary>
+    /// <summary>The tabs that are switched off, out of "view", "edit" and "capture", with commas. One always stays on.</summary>
     public string HideTab { get; set; } = "";
     public bool Loop { get; set; }
     public bool ExplorerVisible { get; set; } = true;
@@ -53,6 +53,8 @@ public sealed class Settings
     public double PropShare { get; set; } = 0.25; public double TimeShare { get; set; } = 0.34; public double StripHeight { get; set; } = 66; public double PopWidth { get; set; } = 620; public double PopHeight { get; set; } = 660;
     public bool CopyAfterExport { get; set; } = true;
     public bool Animations { get; set; } = true;
+    /// <summary>The colour theme. Empty is the standard look, "custom" uses the two colours below.</summary>
+    public string Theme { get; set; } = ""; public string ThemeBg { get; set; } = "#0A0E17"; public string ThemeAccent { get; set; } = "#4FB3D9";
     public bool RecentGames { get; set; } = true;
     /// <summary>Show where TikTok's own buttons and captions will cover the picture.</summary>
     public bool SafeZone { get; set; } = true;

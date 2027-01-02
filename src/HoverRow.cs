@@ -9,7 +9,7 @@ namespace Snapback;
 /// <summary>Hover for a row of controls: the one under the mouse pops up, opens a little gap and pushes the others aside, gliding from one to the next. Drawing only, so nothing is laid out again.</summary>
 public sealed class HoverRow
 {
-    public static readonly DependencyProperty GlowProperty = DependencyProperty.RegisterAttached("Glow", typeof(Brush), typeof(HoverRow), new PropertyMetadata(Freeze("#1CFFFFFF")));
+    public static readonly DependencyProperty GlowProperty = DependencyProperty.RegisterAttached("Glow", typeof(Brush), typeof(HoverRow), new PropertyMetadata(Freeze("#2490A4C4")));
     public static Brush GetGlow(DependencyObject o) => (Brush)o.GetValue(GlowProperty); public static void SetGlow(DependencyObject o, Brush b) => o.SetValue(GlowProperty, b);
     static Brush Freeze(string c) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)); b.Freeze(); return b; }
     static readonly Brush Lit = Freeze("#5A5CC4F0");
