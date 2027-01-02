@@ -254,7 +254,7 @@ public sealed class Page : Grid
     }
 
     // ---------------------------------------------------------------- the bar below
-    readonly Image _sign = new() { Width = 18, Height = 18, Margin = new(0, 1, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+    readonly Image _sign = new() { Width = 26, Height = 26, Margin = new(-4, -4, 3, -5), VerticalAlignment = VerticalAlignment.Center };
     void Bar()
     {
         _sign.Visibility = _d.Replay ? Visibility.Visible : Visibility.Collapsed; if (_d.Replay) _sign.Source = Tray.Small(false, false, null, 64);
