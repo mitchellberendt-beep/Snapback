@@ -107,7 +107,7 @@ public sealed record MediaInfo(string Path, double Duration, int Width, int Heig
     public string InMatrix => Matrix switch { "bt709" => "bt709", "smpte170m" or "bt470bg" => "bt601", "bt2020nc" => "bt2020", "smpte240m" => "smpte240m", "fcc" => "fcc", _ => Width >= 1280 || Height > 576 ? "bt709" : "bt601" };
     static readonly ConcurrentDictionary<string, MediaInfo> Cache = new(StringComparer.OrdinalIgnoreCase);
     public static MediaInfo? Cached(string path) => Cache.GetValueOrDefault(path);
-    public static void Moved(string from, string to) { if (Cache.TryRemove(from, out var m)) Cache[to] = m with { Path = to }; }
+    public static void Forget(string path) => Cache.TryRemove(path, out _); public static void Moved(string from, string to) { if (Cache.TryRemove(from, out var m)) Cache[to] = m with { Path = to }; }
 
     public static async Task<MediaInfo> Probe(string path)
     {

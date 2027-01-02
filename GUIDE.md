@@ -20,6 +20,17 @@
 - **Sort clips into game folders** at the bottom of the list shows everything it would move before it does.
 - The star above the list shows only your favorites, in both tabs.
 - Press **I** and **O** to mark a section, then right-click the video, **Save section as**: soundboard MP3, Discord, GIF or lossless trim.
+- The small YouTube and TikTok buttons show the clip wide or tall. Point at the TikTok one for framing, size, position, blur and the safe zone. It only changes what you see, and carries over when the clip goes to Edit. **V** switches, **Shift+V** opens the options.
+
+## Trim a clip for good
+1. Open the clip in **View** and press **X**, or click the scissors under the video.
+2. Cut it like in Edit: **S** splits, **Delete** removes a piece, and you can drag the ends. **Ctrl+Z** undoes. Playing skips what you removed.
+3. Click **Trim and replace**. The trimmed clip keeps the name, place, tag and star, and every sound track stays separate with its name.
+
+- The video and sound are copied as they are. Only the few frames between a cut and the next place the video can start are made again, at very high quality.
+- Some clips, such as AV1 ones, can't be joined that way. Snapback then asks: move the cuts a little with no loss, or keep the exact cuts and remake the picture.
+- The original goes to the Recycle Bin. If that drive has none, or another program is using the clip, both files are kept.
+- If an edit uses the clip, you are warned first, because the cuts in that edit would land on other moments.
 
 ## Editing
 - Click **Edit** and the clip you were watching is already on the timeline.

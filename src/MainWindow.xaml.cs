@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         _sayTimer.Tick += (_, _) => { _sayTimer.Stop(); Status.Text = ""; }; _idle.Tick += (_, _) => { _idle.Stop(); if (_full) { Video.HideCursor = true; if (_fsBar is { IsMouseOver: false }) _fsBar.Hide(); } };
         CompositionTarget.Rendering += Frame; PreviewKeyDown += OnKey; Closing += OnClose; DragOver += (_, e) => { if (Timeline.Files(e.Data).Length == 0) e.Effects = DragDropEffects.None; e.Handled = true; };
         Drop += (_, e) => { var f = Timeline.Files(e.Data); LeaveQueue(); if (Editing) AddToTimeline(f); else if (f.FirstOrDefault(x => Paths.IsVideo(x) || Paths.IsAudio(x)) is { } x) Open(x); };
-        Loaded += (_, _) => { MoveTab(false); InitModes(); }; SizeChanged += (_, _) => { if (Editing) BuildTabs(); }; InitEdit(); ContentRendered += (_, _) => { Library.I.StartWatching(); WatchUpdates(); Soon("tour", MaybeTour, 500); };
+        Loaded += (_, _) => { MoveTab(false); InitModes(); }; SizeChanged += (_, _) => { if (Editing) BuildTabs(); }; InitEdit(); InitTrim(); InitLook(); ContentRendered += (_, _) => { Library.I.StartWatching(); WatchUpdates(); Soon("tour", MaybeTour, 500); };
     }
 
     // ------------------------------------------------------------ opening and playing
@@ -57,7 +57,7 @@ public partial class MainWindow : Window
     /// <summary>Load a file into the player: from the start and playing, or paused where it was left.</summary>
     void Show(string path, Spot? back)
     {
-        _zv.Reset(); _path = path; _info = null; _rec = Paths.IsVideo(path) && !IsSample(path) ? Library.I.Get(path) : new ClipRecord { Path = path }; Bar.In = back?.In; Bar.Out = back?.Out; Bar.Path = path; _files.Current = path;
+        TrimAway(path); _zv.Reset(); _path = path; _info = null; _rec = Paths.IsVideo(path) && !IsSample(path) ? Library.I.Get(path) : new ClipRecord { Path = path }; Bar.In = back?.In; Bar.Out = back?.Out; Bar.Path = path; _files.Current = path;
         for (int i = 0; i < _on.Count; i++) _on[i] = back is null ? i == 0 : i < back.On.Count && back.On[i]; // every clip starts on Full Mix alone
         SetSpeed(1); ApplySound(); _v!.Load(path, back?.At ?? 0, back is null); ShowWelcome(false); UpdateClip(); if (!IsSample(path)) _files.Reveal(path); if (back is null) OfferFolder(path); Probe(path); if (!Editing) Motion.In(Heading, 10, 0);
     }
@@ -83,7 +83,7 @@ public partial class MainWindow : Window
     }
     void AfterSeek() { if (_want is { } w) { _want = null; _v!.Seek(w); } }
     void SeekBy(double d) { if (_v is null || _path is null) return; _v.Seek(Math.Clamp(_v.Time + d, 0, Math.Max(0, _v.Duration - 0.05))); }
-    void TogglePlay() { if (Editing) { Eng?.Toggle(); return; } if (_v is null || _path is null) return; if (_v.Eof) { _v.Seek(Bar.In ?? 0); _v.Pause(false); } else _v.Pause(!_v.Paused); UpdatePlay(); Flash(!_v.Paused); }
+    void TogglePlay() { if (Editing) { Eng?.Toggle(); return; } if (_v is null || _path is null) return; if (Trimming && TrimAtEnd) { _v.Seek(_tp!.Clips[0].In); _v.Pause(false); } else if (_v.Eof) { _v.Seek(Bar.In ?? 0); _v.Pause(false); } else _v.Pause(!_v.Paused); UpdatePlay(); Flash(!_v.Paused); }
     void StepFrame(int d) { if (Editing) { Eng?.Step(d); return; } if (_v is null || _path is null) return; _v.Pause(true); _v.Command(d > 0 ? "frame-step" : "frame-back-step"); }
     HoverRow[] _docks = [];
     /// <summary>Easy to hit when there is room, tighter in a small window or the mini player.</summary>
@@ -100,7 +100,7 @@ public partial class MainWindow : Window
         double side = (CtlRow.ActualWidth - Row(PlayRow)) / 2 - 10; if (side <= 0) return; double time; TimeText.Visibility = Visibility.Visible; time = One(TimeText); SpeedRow.Visibility = BtnSpeed.Visibility = Visibility.Collapsed; double speeds = Row(SpeedRow);
         if (time + speeds > side) { foreach (ToggleButton t in SpeedRow.Children) { t.Margin = new Thickness(1, 0, 1, 0); t.Padding = new Thickness(8, 6, 8, 6); } SpeedRow.Margin = new Thickness(0); speeds = Row(SpeedRow); }
         if (!_mini && time + speeds <= side) SpeedRow.Visibility = Visibility.Visible; else if (!_mini) { BtnSpeed.Visibility = Visibility.Visible; if (time + One(BtnSpeed) > side) BtnSpeed.Visibility = Visibility.Collapsed; } if (time > side) TimeText.Visibility = Visibility.Collapsed;
-        Div1.Visibility = Div2.Visibility = _mini ? Visibility.Collapsed : Visibility.Visible; if (_mini) return; var drop = new FrameworkElement[] { BtnLoop, BtnRename, BtnFolder, BtnShot, BtnTrash, Vol, BtnFav, BtnDiscord, BtnMute }; foreach (var d in drop) d.Visibility = Visibility.Visible; double all = Row(ClipBtns) + Row(VolRow) + Row(SizeRow) + One(Div1) + One(Div2); foreach (var d in drop) { if (all <= side) break; all -= One(d); d.Visibility = Visibility.Collapsed; } if (Vol.Visibility != Visibility.Visible && BtnMute.Visibility != Visibility.Visible) Div2.Visibility = Visibility.Collapsed;
+        Div1.Visibility = Div2.Visibility = _mini ? Visibility.Collapsed : Visibility.Visible; if (_mini) return; var drop = new FrameworkElement[] { BtnLoop, BtnRename, BtnFolder, BtnShot, BtnTrash, Vol, BtnFav, BtnDiscord, BtnMute, _lookYt, _lookTk, _trimBtn }; foreach (var d in drop) d.Visibility = Visibility.Visible; double all = Row(ClipBtns) + Row(VolRow) + Row(SizeRow) + One(Div1) + One(Div2); foreach (var d in drop) { if (all <= side) break; all -= One(d); d.Visibility = Visibility.Collapsed; } if (Vol.Visibility != Visibility.Visible && BtnMute.Visibility != Visibility.Visible) Div2.Visibility = Visibility.Collapsed;
     }
     void Speed_Click(object _, RoutedEventArgs e) => Ui.Popup(SpeedRow.Children.OfType<ToggleButton>().Select(t => (object)Ui.Item("", (string)t.Content, null, () => SetSpeed((double)t.Tag), true, (double)t.Tag == _speed)));
     void SetSpeed(double s) { _speed = s; _v?.Set("audio-pitch-correction", S.PitchFollows ? "no" : "yes"); _v?.Set("speed", s); foreach (ToggleButton t in SpeedRow.Children) t.IsChecked = (double)t.Tag == s; BtnSpeed.Content = $"{s:0.##}×"; }
@@ -112,7 +112,7 @@ public partial class MainWindow : Window
     string _lastTime = ""; bool _lastPaused = true;
     void Frame(object? _, EventArgs __)
     {
-        if (Editing) { EditFrame(); return; } if (_v is null || _path is null) return;
+        if (Editing) { EditFrame(); return; } if (_v is null || _path is null) return; if (Trimming) { TrimFrame(); return; }
         if (!_scrubbing) Bar.Update(_v.Time, _v.Duration); var t = Ui.Time(_v.Time, _v.Paused) + " / " + Ui.Time(_v.Duration); if (t != _lastTime) TimeText.Text = _lastTime = t; bool p = _v.Paused || _v.Eof; if (p != _lastPaused) { _lastPaused = p; UpdatePlay(); }
     }
     void UpdatePlay() { bool p = _v is null || _v.Paused || _v.Eof; BtnPlay.Content = p ? "\uE768" : "\uE769"; }
@@ -153,7 +153,7 @@ public partial class MainWindow : Window
         if (!player) { if (!NoView || made) l.Add(Ui.Item("\uE768", "Play", "Click", () => { LeaveEdit(); Open(p); })); if (!NoEdit) l.Add(Ui.Item("\uE710", "Add to timeline", null, () => { TabEdit.IsChecked = true; AddToTimeline([p]); })); } else if (!NoEdit) l.Add(Ui.Item("\uE70F", _final ? "Go to Edit" : "Edit this clip", "Ctrl+Tab", () => TabEdit.IsChecked = true));
         if (!audio && made) l.Add(Ui.Item("\uE8AC", "Rename…", "F2", () => Rename(p))); else if (!audio) { l.Add(Ui.Item(r.Favorite ? "\uE735" : "\uE734", r.Favorite ? "Remove from favorites" : "Add to favorites", "B", () => Favorite(p))); l.Add(Ui.Item("\uE8AC", "Rename…", "F2", () => Rename(p))); l.Add(Ui.Sub("\uE8EC", "Tag game", TagItems(p))); l.Add(Ui.Sub("\uE8DE", "Move to", MoveItems(p))); }
         l.Add(new Separator());
-        if (player) { l.AddRange(SectionMenu(null)); l.Add(new Separator()); l.Add(Ui.Item("\uE722", "Screenshot", "P", Shot)); }
+        if (player && !audio && !IsSample(p)) l.Add(Ui.Item("\uE8C6", Trimming ? "Close trim" : "Trim…", "X", ToggleTrim)); if (player) { l.AddRange(SectionMenu(null)); l.Add(new Separator()); l.Add(Ui.Item("\uE722", "Screenshot", "P", Shot)); }
         if (!audio) l.Add(Ui.Item("\uE8F2", "Copy for Discord", null, () => { if (player) DiscordView(); else DiscordFile(p); })); l.Add(Ui.Item("\uE8C8", "Copy file", null, () => { CopyFile(p); Say("Copied. You can paste it into Discord or a folder."); })); l.Add(Ui.Item("\uE8DA", "Show in File Explorer", null, () => Reveal(p))); if (!audio || made) l.Add(Ui.Item("\uE74D", "Delete…", "Del", () => Delete(p))); return l;
     }
     List<object> MoveItems(string p)
@@ -243,7 +243,7 @@ public partial class MainWindow : Window
     void Shot()
     {
         var p = Editing ? CurrentEditPath : _path; if (p is null) return; try { Directory.CreateDirectory(S.ScreenshotFolder); } catch (Exception e) { Say("Can't use the screenshots folder: " + e.Message, true); return; }
-        double t = Editing ? Eng!.Position : _v!.Time; var f = Paths.Unique(Path.Combine(S.ScreenshotFolder, $"{Path.GetFileNameWithoutExtension(p)} {(int)t / 60:00}m{(int)t % 60:00}s{(int)(t * 1000) % 1000:000}.png")); if (Editing) Eng!.Screenshot(f); else _v!.Command("screenshot-to-file", f, "video"); Say("Screenshot saved to " + Path.GetFileName(S.ScreenshotFolder));
+        double t = Editing ? Eng!.Position : _v!.Time; var f = Paths.Unique(Path.Combine(S.ScreenshotFolder, $"{Path.GetFileNameWithoutExtension(p)} {(int)t / 60:00}m{(int)t % 60:00}s{(int)(t * 1000) % 1000:000}.png")); if (Editing) Eng!.Screenshot(f); else if (_tall) { var was = Path.GetFileName(S.ScreenshotFolder); _ = Task.Run(async () => { var r = await FF.Run(FF.Ffmpeg!, ["-v", "error", "-ss", Mpv.N(Math.Max(0, t - 0.002)), "-i", p, "-frames:v", "1", "-update", "1", f]); _ = Dispatcher.BeginInvoke(() => Say(r.code == 0 && File.Exists(f) ? "Screenshot saved to " + was : "The screenshot couldn't be saved.", r.code != 0)); }); return; } else _v!.Command("screenshot-to-file", f, "video"); Say("Screenshot saved to " + Path.GetFileName(S.ScreenshotFolder));
     }
     public static void CopyFile(string p) { try { var c = new System.Collections.Specialized.StringCollection { p }; Clipboard.SetFileDropList(c); } catch (Exception e) { Log.Write("clipboard: " + e.Message); } }
     public static void Reveal(string p) => Process.Start("explorer.exe", $"/select,\"{p}\""); public static void OpenFolder(string p) => Process.Start("explorer.exe", $"\"{p}\"");
@@ -295,7 +295,7 @@ public partial class MainWindow : Window
     }
     void Mini(bool on)
     {
-        if (on == _mini || Editing) return; if (_full) FullScreen(false); _zv.Reset(); _mini = on; var vis = on ? Visibility.Collapsed : Visibility.Visible; TopBar.Visibility = vis; TrackRow.Visibility = vis; SpeedRow.Visibility = vis; ClipBtns.Visibility = vis; VolRow.Visibility = vis; ShowFiles(!on && S.ExplorerVisible);
+        if (on == _mini || Editing) return; if (_full) FullScreen(false); if (on) TrimAway(null); _zv.Reset(); _mini = on; var vis = on ? Visibility.Collapsed : Visibility.Visible; TopBar.Visibility = vis; TrackRow.Visibility = vis; SpeedRow.Visibility = vis; ClipBtns.Visibility = vis; VolRow.Visibility = vis; ShowFiles(!on && S.ExplorerVisible);
         if (on) { _wasState = WindowState; WindowState = WindowState.Normal; _was = new Rect(Left, Top, Width, Height); var wa = SystemParameters.WorkArea; Chrome(false); WindowStyle = WindowStyle.None; Topmost = true; Width = 480; Height = 352; Left = wa.Right - 500; Top = wa.Bottom - 372; }
         else { Topmost = false; WindowStyle = WindowStyle.SingleBorderWindow; Chrome(true); Left = _was.X; Top = _was.Y; Width = _was.Width; Height = _was.Height; WindowState = _wasState; } BtnMini.Content = on ? "\uE740" : "\uE73F"; BtnMini.ToolTip = on ? "Back to the full window  (T)" : "Mini player, always on top  (T)"; BtnFull.Visibility = vis; Activate(); Soon("focus", Refocus, 150);
     }
@@ -326,6 +326,7 @@ public partial class MainWindow : Window
     {
         if (Keyboard.FocusedElement is TextBox) return; var k = e.Key == Key.System ? e.SystemKey : e.Key; if (_tour is { } tr && k == Key.Escape) { e.Handled = true; tr.End(false); return; } bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt); if (alt) return; e.Handled = true; if (k == Key.R && e.IsRepeat) return; if (ctrl && k is Key.D0 or Key.NumPad0 && ctrl) { (Editing ? _ze : _zv).Reset(); return; }
         if (_queueOn) { if (k == Key.Escape) LeaveQueue(); else if (ctrl && k == Key.Tab) TabView.IsChecked = true; else if (ctrl && k == Key.E) Export_Click(this, e); else e.Handled = false; return; } // nothing here may touch the clip underneath
+        if (Trimming && TrimKey(k, ctrl)) return;
         if (ctrl)
         {
             switch (k) { case Key.Tab: (Editing ? TabView : TabEdit).IsChecked = true; return; case Key.E: Export_Click(this, e); return; case Key.B: Files_Click(this, e); return; case Key.O when !Editing: OpenDialog(); return; }
@@ -339,7 +340,7 @@ public partial class MainWindow : Window
         }
         if (!Editing) switch (k)
             {
-                case Key.Left: SeekBy(-5); return; case Key.Right: SeekBy(5); return; case Key.Home: _v?.Seek(0); return; case Key.End: SeekBy(1e9); return; case Key.PageUp: Neighbour(-1); return; case Key.PageDown: Neighbour(1); return; case Key.F or Key.F11: FullScreen(!_full); return; case Key.T: if (!_full) Mini(!_mini); return; case Key.G: if (_path is { } gp && Paths.IsVideo(gp)) TagMenu(gp); return; case Key.I: MarkView(true, _v?.Time ?? 0); return; case Key.O: MarkView(false, _v?.Time ?? 0); return; case Key.Delete: if (_path is { } d) Delete(d); return;
+                case Key.Left: SeekBy(-5); return; case Key.Right: SeekBy(5); return; case Key.Home: _v?.Seek(0); return; case Key.End: SeekBy(1e9); return; case Key.PageUp: Neighbour(-1); return; case Key.PageDown: Neighbour(1); return; case Key.F or Key.F11: FullScreen(!_full); return; case Key.T: if (!_full) Mini(!_mini); return; case Key.X: ToggleTrim(); return; case Key.V: if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) LookKeys(); else SetTall(!_tall); return; case Key.G: if (_path is { } gp && Paths.IsVideo(gp)) TagMenu(gp); return; case Key.I: MarkView(true, _v?.Time ?? 0); return; case Key.O: MarkView(false, _v?.Time ?? 0); return; case Key.Delete: if (_path is { } d) Delete(d); return;
                 case Key.Escape: if (_full) FullScreen(false); else if (_mini) Mini(false); else { Bar.In = Bar.Out = null; Bar.InvalidateVisual(); } return; case >= Key.D1 and <= Key.D8: ToggleTrack(k - Key.D1); return; case >= Key.NumPad1 and <= Key.NumPad8: ToggleTrack(k - Key.NumPad1); return;
             }
         e.Handled = false;
@@ -366,7 +367,7 @@ public partial class MainWindow : Window
     void OnClose(object? s, System.ComponentModel.CancelEventArgs e)
     {
         StopRecording(); _tour?.End(false);
-        if (Exporter.Jobs.Any(j => !j.Done && !j.Failed) && !Ui.Confirm(this, "Export still running", "Closing now will cancel the export that's in progress.", "Close anyway") || !MayLeaveAll()) { e.Cancel = true; return; }
+        if (Exporter.Jobs.Any(j => !j.Done && !j.Failed) && !Ui.Confirm(this, "Export still running", "Closing now will cancel the export that's in progress.", "Close anyway") || !TrimMayClose() || !MayLeaveAll()) { e.Cancel = true; return; }
         if (_full) FullScreen(false); if (_mini) Mini(false); S.Maximized = WindowState == WindowState.Maximized; var r = RestoreBounds; if (!r.IsEmpty) S.Bounds = [r.X, r.Y, r.Width, r.Height]; S.Save(); SaveProject(); Library.I.Flush(); CompositionTarget.Rendering -= Frame; _v?.Dispose(); Eng?.Dispose(); FF.KillAll();
     }
 }

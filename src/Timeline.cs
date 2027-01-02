@@ -18,7 +18,9 @@ public sealed class Timeline : FrameworkElement
     public List<Fx?> Overs => (ShowOver || P.Crop.Count > 0 ? new Fx?[] { null } : []).Concat(P.Fx.Where(f => FxDef.Of(f.Type) is not null)).ToList(); public const double OverRow = 23; public double OverH => Overs.Count is var n && n > 0 ? n * OverRow + 3 : 0; public bool ShowOver; double Top => RulerH + OverH; public object? CropOn; public string? OverOn;
     internal void Poke(int row) => OverTool?.Invoke(Overs[row] is null ? "crop" : "fx", Overs[row]); internal void PokeClip(Clip c, string tool) { Selected = c; SelectionChanged?.Invoke(); ClipTool?.Invoke(c, tool); }
     static readonly Pen OverPen = new(new SolidColorBrush(Color.FromRgb(0xF7, 0xCE, 0x6E)), 1.5); public event Action<Clip, string>? ClipTool; public event Action<string, object?>? OverTool;
-    public double LaneH(int i) => Wave(i) ? 40 : 22; double LaneY(int i) { double y = 0; for (int k = 0; k < i; k++) y += LaneH(k); return y; }
+    /// <summary>Only the picture lane, for trimming a clip in View. Pieces stay in order and next to each other, and dragging an edge closes up behind it.</summary>
+    public bool Slim; double _scroll0;
+    public double LaneH(int i) => Slim ? 0 : Wave(i) ? 40 : 22; double LaneY(int i) { double y = 0; for (int k = 0; k < i; k++) y += LaneH(k); return y; }
     /// <summary>Whether a track shows its waveform.</summary>
     public Func<int, bool> Wave = i => i == 0; public int Lanes = 1;
     public Project P = new(); public object? Selected; public double Pps = 40, Scroll, Position; public (double a, double b)? Range; public ScrollBar? Bar;
@@ -70,10 +72,10 @@ public sealed class Timeline : FrameworkElement
         if (follow && ActualWidth > 0 && (x > ActualWidth - 30 || x < 0)) { Scroll = Math.Max(0, t * Pps - 60); Sync(); InvalidateVisual(); }
         _head.InvalidateVisual();
     }
-    public void Sync() { if (Bar is null) return; double max = Math.Max(0, Total * Pps - ActualWidth + 200); Scroll = Math.Clamp(Scroll, 0, max); Bar.Maximum = max; Bar.ViewportSize = ActualWidth; Bar.LargeChange = ActualWidth * 0.8; Bar.SmallChange = 40; Bar.Value = Scroll; }
+    public void Sync() { double max = Math.Max(0, Total * Pps - ActualWidth + 200); Scroll = Math.Clamp(Scroll, 0, max); if (Bar is null) return; Bar.Maximum = max; Bar.ViewportSize = ActualWidth; Bar.LargeChange = ActualWidth * 0.8; Bar.SmallChange = 40; Bar.Value = Scroll; }
     public void Refresh() { Lanes = Math.Max(1, P.Clips.Count > 0 ? P.Clips.Max(c => c.Tracks) : 1); Lanes = Math.Min(Lanes, 8); if (Range is { } g && g.b > P.Length + 0.01) { Range = g.a < P.Length - 0.05 ? (g.a, P.Length) : null; RangeChanged?.Invoke(); } LayoutMusic(); Sync(); InvalidateMeasure(); InvalidateVisual(); _head.InvalidateVisual(); }
     public void Fit() { if (Total <= 0 || ActualWidth < 50) return; Pps = Math.Clamp((ActualWidth - 40) / Total, 0.02, 2000); Scroll = 0; Refresh(); }
-    protected override void OnRenderSizeChanged(SizeChangedInfo i) { base.OnRenderSizeChanged(i); double was = i.PreviousSize.Width, now = i.NewSize.Width; if (i.WidthChanged && was > 100 && now > 100) { double k = now / was; Pps = Math.Clamp(Pps * k, 0.02, 2400); Scroll *= k; } Sync(); }
+    protected override void OnRenderSizeChanged(SizeChangedInfo i) { base.OnRenderSizeChanged(i); double was = i.PreviousSize.Width, now = i.NewSize.Width; if (i.WidthChanged && was > 100 && now > 100) { double k = now / was; Pps = Math.Clamp(Pps * k, 0.02, 2400); Scroll *= k; InvalidateVisual(); _head.InvalidateVisual(); } Sync(); }
 
     // ---- imported audio is stacked into as many rows as overlaps need
     readonly Dictionary<AudioClip, int> _row = new(); public int MusicRows { get; private set; } = 1;
@@ -82,7 +84,7 @@ public sealed class Timeline : FrameworkElement
         _row.Clear(); var ends = new List<double>();
         foreach (var a in P.Audio.OrderBy(a => a.Start)) { int r = ends.FindIndex(e => e <= a.Start + 0.001); if (r < 0) { ends.Add(0); r = ends.Count - 1; } ends[r] = a.End; _row[a] = r; }
         if (Take is not null) { _takeRow = ends.FindIndex(e => e <= TakeAt + 0.001); if (_takeRow < 0) { _takeRow = ends.Count; ends.Add(0); } }
-        MusicRows = Math.Max(1, ends.Count);
+        MusicRows = Slim ? 0 : Math.Max(1, ends.Count);
     }
     double MusicY => Top + VideoH + LaneY(Lanes);
     Rect RC(int i) { double x = X(P.StartOf(i)) + Shift(i); return new Rect(x, Top, Math.Max(1, P.Clips[i].Length * Pps), VideoH + LaneY(Lanes)); }
@@ -106,7 +108,7 @@ public sealed class Timeline : FrameworkElement
         for (double t = Math.Floor(T(0) / st) * st; X(t) < W; t += st) { double x = Math.Round(X(t)) + 0.5; d.DrawLine(Grid, new Point(x, 14), new Point(x, H)); d.DrawText(Tx(Ui.Time(t + 1e-6, st < 1), 10.5, Dim), new Point(x + 4, 6)); }
 
         if (P.Clips.Count == 0) d.DrawText(Tx(P.Audio.Count > 0 ? "No video here, so the picture is black. Drag a clip here to add one" : "Drag clips here from the file list, or from File Explorer", 13, Dim, Hint), new Point(18, Top + 20));
-        if (P.Audio.Count == 0 && Take is null) d.DrawText(Tx("Drop music or sound effects here, click Import, or record your voice", 12, Dim, Hint), new Point(18, MusicY + 12));
+        if (!Slim && P.Audio.Count == 0 && Take is null) d.DrawText(Tx("Drop music or sound effects here, click Import, or record your voice", 12, Dim, Hint), new Point(18, MusicY + 12));
 
         for (int i = 0; i < P.Clips.Count; i++) { var r = RC(i); if (r.Right < 0 || r.Left > W) continue; if (_m == M.Move && _insert >= 0 && P.Clips[i] == _c) d.PushOpacity(0.45); else d.PushOpacity(1); DrawClip(d, P.Clips[i], r, W); d.Pop(); }
         for (int i = 1; i < P.Clips.Count; i++) if (P.Clips[i].Over > 0 && _insert < 0) DrawTrans(d, i, W);
@@ -148,21 +150,21 @@ public sealed class Timeline : FrameworkElement
         }
         d.Pop(); double seen = Math.Clamp(c.Opacity, 0, 1) * P.VideoOpacity; if (seen < 0.999) { d.PushOpacity((1 - seen) * 0.85); d.DrawRectangle(Brushes.Black, null, new Rect(r.Left + 1, ty, Math.Max(0, r.Width - 2), th)); d.Pop(); }
         d.DrawRoundedRectangle(VidTop, null, new Rect(box.X, box.Y, box.Width, HeadH), 3, 3);
-        int me = P.Clips.IndexOf(c); double ovL = c.Over * Pps; DrawFades(d, new Rect(r.Left, r.Top + HeadH, r.Width, VideoH - HeadH), c.ShowIn, c.ShowOut, default, c.Over <= 0, me + 1 >= P.Clips.Count || P.Clips[me + 1].Over <= 0); double ovR = me + 1 < P.Clips.Count ? P.Clips[me + 1].Over * Pps : 0; bool btn = r.Width - ovL - ovR > 84;
+        int me = P.Clips.IndexOf(c); double ovL = c.Over * Pps; if (!Slim) DrawFades(d, new Rect(r.Left, r.Top + HeadH, r.Width, VideoH - HeadH), c.ShowIn, c.ShowOut, default, c.Over <= 0, me + 1 >= P.Clips.Count || P.Clips[me + 1].Over <= 0); double ovR = me + 1 < P.Clips.Count ? P.Clips[me + 1].Over * Pps : 0; bool btn = !Slim && r.Width - ovL - ovR > 84;
         if (btn) { var (b1, b2) = Btns(r, ovR); Mini(d, b1, "\uE7A8", !P.NoCrop && (c.Crop.Count > 0 || c.Zoom > 1.001), CropOn == c); Mini(d, b2, "\uE710", !P.NoFx && c.Fx.Any(f => f.On), false, "fx"); }
         double tx = Math.Max(r.Left + ovL, 0) + 6, room = r.Right - ovR - tx - (btn ? 54 : 6);
-        if (room > 24) { var tag = (c.Freeze > 0 ? "❄ Freeze · " : "") + (c.Speed != 1 ? $"{c.Speed:0.##}× · " : "") + (c.Zoom > 1.001 ? $"Zoom {c.Zoom:0.#}× · " : "") + (c.Opacity < 0.995 ? $"Opacity {c.Opacity * 100:0}% · " : "") + (Math.Abs(c.Volume - 1) > 0.01 ? $"Vol {c.Volume * 100:0}% · " : ""); d.DrawText(Tx(tag + Caps.Up(System.IO.Path.GetFileNameWithoutExtension(c.Path)), 11, White, Bold, room), new Point(tx, r.Top + 2.5)); }
+        if (room > 24) { var tag = (c.Freeze > 0 ? "❄ Freeze · " : "") + (c.Speed != 1 ? $"{c.Speed:0.##}× · " : "") + (c.Zoom > 1.001 ? $"Zoom {c.Zoom:0.#}× · " : "") + (c.Opacity < 0.995 ? $"Opacity {c.Opacity * 100:0}% · " : "") + (Math.Abs(c.Volume - 1) > 0.01 ? $"Vol {c.Volume * 100:0}% · " : ""); d.DrawText(Tx(Slim ? Ui.Time(c.Length, true) : tag + Caps.Up(System.IO.Path.GetFileNameWithoutExtension(c.Path)), 11, White, Bold, room), new Point(tx, r.Top + 2.5)); }
         foreach (var k in c.Fx.Where(f => f.On).SelectMany(f => f.Keys)) { double kx = r.Left + c.KeyLocal(k.T) * Pps; if (kx >= r.Left - 1 && kx <= r.Right + 1) Dia(d, kx, r.Top + VideoH - (c.Crop.Count > 0 ? 19 : 8), 5, FxB); }
         foreach (var k in c.Crop) { double kx = r.Left + c.KeyLocal(k.T) * Pps; if (kx >= r.Left - 1 && kx <= r.Right + 1) Dia(d, kx, r.Top + VideoH - 8, 5, Amber); }
         // audio lanes
-        for (int i = 0; i < Lanes; i++)
+        for (int i = 0; i < (Slim ? 0 : Lanes); i++)
         {
             double y = r.Top + VideoH + LaneY(i); bool has = i < c.Tracks && c.Freeze == 0, on = has && i < P.TrackOn.Count && P.TrackOn[i]; var lane = new Rect(r.Left + 0.5, y + 1, Math.Max(1, r.Width - 1), LaneH(i) - 2);
             if (!has) { d.PushOpacity(0.35); d.DrawRoundedRectangle(LaneB, Grid, lane, 2, 2); d.Pop(); continue; }
             d.PushOpacity(on ? 0.28 : 0.10); d.DrawRoundedRectangle(Ui.TrackColor[i], null, lane, 2, 2); d.Pop();
             if (Wave(i) && WaveOf(c.Path, c.Tracks) is { } w) { d.PushOpacity(on ? 1 : 0.35); DrawWave(d, w, i, lane, l, rt, x => c.ToSource((x - r.Left) / Pps), Ui.TrackColor[i], c.Volume * (i < P.TrackVol.Count ? P.TrackVol[i] : 1), x => c.FadeAt((x - r.Left) / Pps)); d.Pop(); }
         }
-        DrawFades(d, new Rect(r.Left, r.Top + VideoH, r.Width, LaneY(Lanes)), c.FadeIn, c.FadeOut, new Point(0, r.Top + VideoH));
+        if (!Slim) DrawFades(d, new Rect(r.Left, r.Top + VideoH, r.Width, LaneY(Lanes)), c.FadeIn, c.FadeOut, new Point(0, r.Top + VideoH));
         d.DrawLine(Edge, new Point(r.Right, r.Top), new Point(r.Right, r.Bottom));
         if (Selected == c) d.DrawRoundedRectangle(null, SelPen, new Rect(r.Left + 1, r.Top + 1, Math.Max(1, r.Width - 2), r.Height - 2), 3, 3);
     }
@@ -240,7 +242,12 @@ public sealed class Timeline : FrameworkElement
     (object? o, M m) Under(Point p)
     {
         if (p.Y < 15) foreach (var k in P.Markers.AsEnumerable().Reverse()) { double x = X(k.T); if (p.X >= x - 4 && p.X <= x + (k.Name.Length > 0 ? 40 : 18)) return (k, M.Mark); }
-        if (p.Y < RulerH && Range is { } rg) { if (Math.Abs(X(rg.a) - p.X) < 6) return (rg.b, M.Range); if (Math.Abs(X(rg.b) - p.X) < 6) return (rg.a, M.Range); } if (p.Y < RulerH) return (null, M.Pick); M Edge(Clip c, bool left) => Ctrl && c.Freeze == 0 && !c.Gap ? left ? M.StretchL : M.Stretch : left ? M.L : M.R; // Like Vegas: Ctrl on an edge changes the speed instead of trimming.
+        if (p.Y < RulerH && Range is { } rg) { if (Math.Abs(X(rg.a) - p.X) < 6) return (rg.b, M.Range); if (Math.Abs(X(rg.b) - p.X) < 6) return (rg.a, M.Range); } if (p.Y < RulerH) return (null, M.Pick);
+        if (Slim)
+        {
+            for (int i = 0; i < P.Clips.Count; i++) { var r = RC(i); bool end = i == P.Clips.Count - 1; if (p.X < r.Left || p.X >= r.Right + (end ? 6 : 0)) continue; double e = Math.Min(7, r.Width / 4); return (P.Clips[i], p.X < r.Left + e ? M.L : p.X > r.Right - e ? M.R : M.Pick); } return (null, M.Pick);
+        }
+        M Edge(Clip c, bool left) => Ctrl && c.Freeze == 0 && !c.Gap ? left ? M.StretchL : M.Stretch : left ? M.L : M.R; // Like Vegas: Ctrl on an edge changes the speed instead of trimming.
         if (p.Y < Top) { var ov = Overs; int row = (int)((p.Y - RulerH - 1) / OverRow); if (row < 0 || row >= ov.Count) return (null, M.Pick); var f = ov[row]; foreach (var k in f is null ? (IReadOnlyList<Pin>)P.Crop : f.Keys) if (Math.Abs(X(k.T) - p.X) < 8) return (k, M.OKey); return p.X >= X(0) && p.X <= X(P.Length) ? (f ?? (object)P, M.OBar) : (null, M.Pick); }
         if (p.Y >= MusicY)
         {
@@ -274,7 +281,7 @@ public sealed class Timeline : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { CaptureMouse(); Down(e.GetPosition(this)); }
     public void Down(Point p)
     {
-        _down = p; _moved = false; _start0 = Position; var (o, m) = Hit(p); _m = m;
+        _down = p; _moved = false; _scroll0 = Scroll; _start0 = Position; var (o, m) = Hit(p); _m = m;
         if (m == M.Range) { _rangeFrom = (double)o!; return; } if ((FakeShift || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) && (m is M.Scrub or M.Pick or M.Move or M.AMove)) { _m = M.Pick; return; }
         if (m == M.Scrub) { _grab = Position - T(p.X); Hot(true); return; } if (m == M.Pick && p.Y < RulerH) { Scrub?.Invoke(Math.Clamp(T(p.X), 0, P.Length), true); return; }
         if (m == M.Mark) { _mk = (Marker)o!; Selected = o; SelectionChanged?.Invoke(); Scrub?.Invoke(Math.Min(_mk.T, P.Length), true); InvalidateVisual(); return; }
@@ -310,7 +317,7 @@ public sealed class Timeline : FrameworkElement
     static readonly Pen WavePen = new(Ui.B("#FFC36B"), 1.6) { LineJoin = PenLineJoin.Round }, WaveBack = new(Ui.B("#B0000000"), 4) { LineJoin = PenLineJoin.Round }; static readonly Brush BadgeB = Ui.B("#E6141822");
     public void Drag(Point p)
     {
-        if (!_moved && Math.Abs(p.X - _down.X) < 3 && _m is not M.Range) return; if (_m == M.Pick) { if (Math.Abs(p.X - _down.X) < 5) return; Range = null; _rangeFrom = OnFrame(SnapTo(T(_down.X), null)); _m = M.Range; _byDrag = true; if (Selected is not null) { Selected = null; SelectionChanged?.Invoke(); } } _moved = true; double dt = (p.X - _down.X) / Pps; _snapX = -1;
+        if (!_moved && Math.Abs(p.X - _down.X) < 3 && _m is not M.Range) return; if (_m == M.Pick) { if (Math.Abs(p.X - _down.X) < 5) return; Range = null; _rangeFrom = OnFrame(SnapTo(T(_down.X), null)); _m = M.Range; _byDrag = true; if (Selected is not null) { Selected = null; SelectionChanged?.Invoke(); } } _moved = true; double dt = (p.X - _down.X) / Pps; _snapX = -1; if (Slim && _m is M.L or M.R) { SlimEdge(dt); InvalidateVisual(); return; }
         switch (_m)
         {
             case M.Scrub: if (p.X > ActualWidth - 16) Scroll += p.X - ActualWidth + 16; else if (p.X < 16 && Scroll > 0) Scroll -= 16 - p.X; Sync(); Scrub?.Invoke(Math.Clamp(T(p.X) + _grab, 0, P.Length), false); InvalidateVisual(); return;
@@ -364,6 +371,13 @@ public sealed class Timeline : FrameworkElement
         void Live(double show) { Clamp(_c!); Peek?.Invoke(show); }
     }
     static void Clamp(Clip c) { if (c.ShowIn + c.ShowOut > c.Length) { c.ShowIn = Math.Min(c.ShowIn, c.Length / 2); c.ShowOut = Math.Min(c.ShowOut, c.Length / 2); } if (c.FadeIn + c.FadeOut > c.Length) { c.FadeIn = Math.Min(c.FadeIn, c.Length / 2); c.FadeOut = Math.Min(c.FadeOut, c.Length / 2); } }
+    /// <summary>Pull one end of a piece in or out, up to the piece beside it. The end that is not held stays where it is on the screen.</summary>
+    void SlimEdge(double dt)
+    {
+        var c = _c!; int i = P.Clips.IndexOf(c); double one = 1 / c.Fps, lo = i > 0 ? P.Clips[i - 1].Out : 0, hi = i + 1 < P.Clips.Count ? P.Clips[i + 1].In : c.SrcDuration;
+        if (_m == M.L) { double t = SnapTo(_at0 + dt, null, false) - _at0; _snapX = -1; c.In = Math.Clamp(c.Snap(_c0!.In + t), lo, Math.Max(lo, c.Out - one)); Scroll = _scroll0 + (c.Length - _c0.Length) * Pps; Peek?.Invoke(P.StartOf(i) + one / 2); }
+        else { double t = SnapTo(_at0 + _c0!.Length + dt, null, false) - _at0; c.Out = Math.Clamp(c.Snap(c.In + t), Math.Min(hi, c.In + one), hi); Peek?.Invoke(_at0 + c.Length - one / 2); }
+    }
     int InsertAt(double x) { double t = T(x); for (int i = 0; i < P.Clips.Count; i++) if (t < P.StartOf(i) + P.Clips[i].Length / (P.Clips[i].Gap ? 1 : 2)) return i; return P.Clips.Count; } double OnFrame(double t) => _snapX >= 0 ? t : Math.Round(t * Fps0) / Fps0; double Fps0 => P.Clips.Find(c => !c.Gap)?.Fps ?? 60;
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { ReleaseMouseCapture(); Up(e.GetPosition(this)); }
     public void Up(Point p)

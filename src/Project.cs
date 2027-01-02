@@ -141,6 +141,8 @@ public sealed class Project
         double s = 0; for (int i = 0; i < Clips.Count; i++) { s += Clips[i].Length - (i > 0 ? Clips[i].Over : 0); if (t < s - 1e-6) return i; }
         return Clips.Count - 1;
     }
+    /// <summary>Start with the framing that was picked in View.</summary>
+    public Project Framed(bool tall) { if (!tall) return this; var s = Settings.Current; (Vertical, VFill, VBlur, VY, VBlurAmount) = (true, s.ViewFill, s.ViewBlur, s.ViewVY, s.ViewBlurAmount); foreach (var c in Clips) c.Pan = s.ViewPan; return this; }
     public Project Copy() => Json.Parse<Project>(Json.Str(this))!;
 
     /// <summary>Audible tracks for a clip that has <paramref name="available"/> of them.</summary>

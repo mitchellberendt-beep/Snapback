@@ -29,13 +29,13 @@ public sealed class DragGhost
 public partial class MainWindow
 {
     // ---- quick effects
-    readonly Popup _qp = new() { AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Bottom, HorizontalOffset = -6, VerticalOffset = -4 }; readonly DispatcherTimer _qWait = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(380) }, _qWatch = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(90) }; Clip? _qClip; Func<bool>? _qOver; Action? _qPlace; int _qAway; bool _qFake;
+    readonly Popup _qp = new() { AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Bottom, HorizontalOffset = -6, VerticalOffset = -4 }; readonly DispatcherTimer _qWait = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(380) }, _qWatch = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(90) }; Clip? _qClip; Func<bool>? _qOver; Action? _qPlace; int _qAway; bool _qFake, _qEdit;
     /// <summary>The effects you used last. The rest of the spaces are filled in alphabetical order.</summary>
     static List<FxDef> QuickList() { var l = S.FxUsed.Select(FxDef.Of).OfType<FxDef>().Take(6).ToList(); l.AddRange(FxDef.All.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).Where(d => !l.Contains(d)).Take(6 - l.Count)); return l; }
     static void Used(string id) { S.FxUsed.Remove(id); S.FxUsed.Insert(0, id); if (S.FxUsed.Count > 12) S.FxUsed.RemoveRange(12, S.FxUsed.Count - 12); S.Save(); }
     void InitQuick()
     {
-        _qWait.Tick += (_, _) => { _qWait.Stop(); OpenQuick(); }; _qWatch.Tick += (_, _) => { if (_qFake) return; bool on = _qp.Child is { IsMouseOver: true } || _qOver?.Invoke() == true; _qAway = on ? 0 : _qAway + 1; if (_qAway >= 4 || !Editing) CloseQuick(); }; _qp.Opened += (_, _) => Ui.Behind(_qp);
+        _qWait.Tick += (_, _) => { _qWait.Stop(); OpenQuick(); }; _qWatch.Tick += (_, _) => { if (_qFake) return; bool on = _qp.Child is { IsMouseOver: true } or { IsKeyboardFocusWithin: true } or { IsMouseCaptureWithin: true } || _qOver?.Invoke() == true; _qAway = on ? 0 : _qAway + 1; if (_qAway >= 4 || Editing != _qEdit) CloseQuick(); }; _qp.Opened += (_, _) => Ui.Behind(_qp);
         InitHovers();
         Line.FxHover += (c, r) => { if (c is null) { if (!_qp.IsOpen) _qWait.Stop(); return; } QuickOver(c, () => Line.OnFx == c, () => { _qp.PlacementTarget = Line; _qp.Placement = PlacementMode.Top; _qp.PlacementRectangle = r; _qp.HorizontalOffset = -6; _qp.VerticalOffset = 4; }); };
     }
@@ -44,7 +44,7 @@ public partial class MainWindow
     void OpenQuick()
     {
         if (_qMake?.Invoke() is not { } s) return;
-        var bd = new Border { Background = Ui.B("#141B29"), BorderBrush = Ui.B("#3E5478"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(11, 9, 11, 10), Margin = new Thickness(6), Child = s }; TextOptions.SetTextFormattingMode(bd, TextFormattingMode.Ideal); _qp.Child = bd; _qPlace?.Invoke(); _qAway = 0; _qp.IsOpen = true; _qWatch.Start(); Motion.In(bd, 0, 6, 110);
+        var bd = new Border { Background = Ui.B("#141B29"), BorderBrush = Ui.B("#3E5478"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(11, 9, 11, 10), Margin = new Thickness(6), Child = s }; TextOptions.SetTextFormattingMode(bd, TextFormattingMode.Ideal); _qp.Child = bd; _qPlace?.Invoke(); _qAway = 0; _qEdit = Editing; _qp.IsOpen = true; _qWatch.Start(); Motion.In(bd, 0, 6, 110);
     }
     /// <summary>Put an effect on a clip, or on the whole video, and open its sliders. The same effect again takes it off.</summary>
     void AddFx(string id, Clip? c)

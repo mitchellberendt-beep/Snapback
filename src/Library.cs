@@ -56,6 +56,8 @@ public sealed class Settings
     public bool RecentGames { get; set; } = true;
     /// <summary>Show where TikTok's own buttons and captions will cover the picture.</summary>
     public bool SafeZone { get; set; } = true;
+    /// <summary>How the TikTok preview in View frames a clip.</summary>
+    public double ViewFill { get; set; } = 1; public double ViewPan { get; set; } = 0.5; public double ViewVY { get; set; } = 0.5; public double ViewBlurAmount { get; set; } = 0.5; public bool ViewBlur { get; set; } = true;
     /// <summary>Render settings saved as the default, by format.</summary>
     public Dictionary<string, RenderSet> RenderSets { get; set; } = [];
     /// <summary>What Custom render was last used for.</summary>
@@ -214,6 +216,19 @@ public sealed class Library
         File.Move(path, to);
         if (learn && r.Tag is null && r.Game is { } g && IsIn(dir, Settings.Current.LibraryRoot)) { Settings.Current.GameFolders[g] = dir; Settings.Current.Save(); }
         return After(path, to);
+    }
+    /// <summary>Put a finished file in the place of a clip. The clip itself is set aside under another name first, and comes back if anything goes wrong. What was known about it goes to the new file. Returns where the old one is.</summary>
+    public string Replace(string path, string with)
+    {
+        var r = Get(path); using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { } // throws when something else has it open
+        var fi = new FileInfo(path); var (made, wrote) = (fi.CreationTimeUtc, fi.LastWriteTimeUtc); var old = Paths.Unique(Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " (before trim)" + Path.GetExtension(path)));
+        File.Move(path, old); try { File.Move(with, path); } catch { File.Move(old, path); throw; }
+        try { File.SetCreationTimeUtc(path, made); File.SetLastWriteTimeUtc(path, wrote); } catch (Exception e) { Log.Write("trim times: " + e.Message); }
+        MediaInfo.Forget(path); lock (_l)
+        {
+            _byPath.Remove(old); _byId.Remove(r.Id); if (Identify(path) is { } k) { r.Id = k.id; r.Created = k.created; _byId[k.id] = r; } r.Path = path; _byPath[path] = r; var oldName = Path.GetFileName(old); r.Names.RemoveAll(n => n == oldName);
+        }
+        QueueSave(); return old;
     }
     string After(string from, string to)
     {

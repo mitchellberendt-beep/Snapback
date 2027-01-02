@@ -127,7 +127,7 @@ public static class Exporter
     }
     static readonly Dictionary<string, bool> _nv = [];
     /// <summary>Whether this graphics card can make this kind of video. Older ones cannot do AV1.</summary>
-    static async Task<bool> Nvenc(string codec)
+    internal static async Task<bool> Nvenc(string codec)
     {
         if (codec == "h264") return await Nvenc(); if (_nv.TryGetValue(codec, out var n)) return n; var r = await FF.Run(FF.Ffmpeg!, ["-v", "error", "-f", "lavfi", "-i", "color=s=640x360:d=0.1", "-c:v", codec + "_nvenc", "-f", "null", "-"]); return _nv[codec] = r.code == 0;
     }

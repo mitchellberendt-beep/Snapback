@@ -73,7 +73,7 @@ public partial class MainWindow
     }
     async void StartWith(string path)
     {
-        try { var c = await Project.NewClip(path); var on = _on.ToList(); var vol = _vol.ToList(); double at = _path == path && _v is not null ? Math.Min(_v.Time, c.Length) : 0; LoadProject(new Project { Name = Path.GetFileNameWithoutExtension(path), Clips = [c], TrackOn = on, TrackVol = vol }); Line.Fit(); Eng?.Seek(at); Line.SetPosition(at, true); }
+        try { var c = await Project.NewClip(path); var on = _on.ToList(); var vol = _vol.ToList(); double at = _path == path && _v is not null ? Math.Min(_v.Time, c.Length) : 0; LoadProject(new Project { Name = Path.GetFileNameWithoutExtension(path), Clips = [c], TrackOn = on, TrackVol = vol }.Framed(path == _path && _tall)); Line.Fit(); Eng?.Seek(at); Line.SetPosition(at, true); }
         catch (Exception e) { Say(e.Message, true); }
     }
     void LoadProject(Project p)
