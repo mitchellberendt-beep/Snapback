@@ -69,13 +69,15 @@ public sealed class Settings
     public string CustomFormat { get; set; } = "video";
     public double DiscordMB { get; set; } = 10; /// <summary>How real Discord renders compare with the quick measurement.</summary>
     public double DiscordPace { get; set; } = 1.3;
+    /// <summary>The list on the left stays open in a window of the normal size until somebody hides it. Only for new users; everyone else keeps what they are used to.</summary>
+    public bool ListStays { get; set; }
     public double[]? Bounds { get; set; }
     public bool Maximized { get; set; }
 
     static readonly string File_ = Paths.In("settings.json");
     public static Settings Current { get; private set; } = Load();
     // An update only ever adds or converts settings. It never puts one back to its default: what somebody chose stays.
-    static Settings Load() { var have = Json.Read<Settings>(File_); FirstRun = have is null; var s = have ?? new() { TourDue = true }; if (!s.FunnyGone) { s.Marks.RemoveAll(m => m == "Funny"); s.FunnyGone = true; } if (!s.AudioMoved) { if (s.AudioFolder == Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)) s.AudioFolder = Downloads; s.AudioMoved = true; } s.TagUsed = new(s.TagUsed, StringComparer.OrdinalIgnoreCase); s.TagKinds = new(s.TagKinds, StringComparer.OrdinalIgnoreCase); s.GameFolders = new(s.GameFolders, StringComparer.OrdinalIgnoreCase); return s; }
+    static Settings Load() { var have = Json.Read<Settings>(File_); FirstRun = have is null; var s = have ?? new() { TourDue = true, ListStays = true }; if (!s.FunnyGone) { s.Marks.RemoveAll(m => m == "Funny"); s.FunnyGone = true; } if (!s.AudioMoved) { if (s.AudioFolder == Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)) s.AudioFolder = Downloads; s.AudioMoved = true; } s.TagUsed = new(s.TagUsed, StringComparer.OrdinalIgnoreCase); s.TagKinds = new(s.TagKinds, StringComparer.OrdinalIgnoreCase); s.GameFolders = new(s.GameFolders, StringComparer.OrdinalIgnoreCase); return s; }
     public void Save() => Json.Write(File_, this);
 }
 
