@@ -5,7 +5,15 @@ using System.Text.RegularExpressions;
 namespace Snapback.Capture;
 
 /// <summary>What one run of the engine should do.</summary>
-public sealed class Job { public List<string> Tracks = []; public Quality Quality = new(); public Coder Coder = null!; public int HoldSecs = 60; public long LimitBytes = 2_000_000_000; }
+public sealed class Job { public List<string> Tracks = []; public Quality Quality = new(); public Coder Coder = null!; public Display? Screen; public Win.App? Window; public List<Layer> Layers = []; public int HoldSecs = 60; public long LimitBytes = 2_000_000_000; }
+/// <summary>One sound on its way into a track, as loud as the mixer says. A track of -1 means only the Full Mix.</summary>
+public sealed class Feed(string key, Source s, int track, float gain)
+{
+    public readonly string Key = key; public readonly Source S = s; public volatile int Track = track; public volatile float Gain = gain; float _g = gain; /// <summary>The loudest moment just now, after the gain, and when it last went over the top.</summary>
+    public float Peak; public long Clip;
+    /// <summary>Turn it up or down. A change is spread over a hundredth of a second, so it never clicks.</summary>
+    public void Turn(Span<float> a, int n) { float to = Gain, g = _g, d = (to - g) / n, pk = 0; for (int i = 0; i < n; i++) { g += d; a[i * 2] *= g; a[i * 2 + 1] *= g; pk = Math.Max(pk, Math.Max(Math.Abs(a[i * 2]), Math.Abs(a[i * 2 + 1]))); } _g = to; if (pk > 1) Clip = Win.Now; Peak = Math.Max(pk, Peak * 0.9f); }
+}
 /// <summary>A recording that is being written, so it can still be put together if Snapback or the PC stops halfway.</summary>
 public sealed class Parts { public string At { get; set; } = ""; public string Folder { get; set; } = ""; public string Name { get; set; } = ""; public string Codec { get; set; } = ""; public List<string> Tracks { get; set; } = []; public string Picture => At + ".picture.part"; public string Sound => At + ".sound.part"; }
 
@@ -43,20 +51,21 @@ sealed class Ring(double hold, long limit, bool video)
 }
 
 /// <summary>
-/// One FFmpeg captures the window and encodes it on the graphics card, a second one encodes the sound. They run apart because FFmpeg holds
+/// One thread puts the picture together and FFmpeg encodes it on the graphics card, a second one encodes the sound. They run apart because FFmpeg holds
 /// the picture back whenever sound in the same run arrives a little later. Both count from the first frame, so they fit together when saved.
 /// </summary>
 public sealed class Engine : IDisposable
 {
     public static string Ff = "ffmpeg.exe";
-    const double Lead = 1; readonly Job _s; readonly int _n; readonly Process _v; Process? _a; readonly Dictionary<string, (Source s, int track)> _src = []; readonly Lock _sl = new(); volatile bool _stop; public readonly List<string> Log = []; long _t0, _best = long.MaxValue; readonly ManualResetEventSlim _known = new(); readonly Ring _pic, _snd; Parts? _rec;
-    public long T0 => _t0; public bool Ready => _t0 != 0 && _snd.Last > 0; public bool Running { get; private set; } = true; public string Problem { get; private set; } = ""; public string Size { get; private set; } = ""; public long Frames, Gaps; public double LongestGapMs; long _lastPts; public double AudioBehindMs; public readonly float[] Peaks = new float[32];
-    public long Held => _pic.Held + _snd.Held; public double HeldSecs => _pic.Secs; public bool Recording => _rec is not null; public Parts? Unfinished => _rec; public List<string> Tracks => _s.Tracks; public double RecSecs => _pic.RecSecs; public int[] Pids => _a is null ? [_v.Id] : [_v.Id, _a.Id]; public List<(string key, Source s, int track)> Sources { get { lock (_sl) return [.. _src.Select(x => (x.Key, x.Value.s, x.Value.track))]; } }
+    const double Lead = 1; readonly Job _s; readonly int _n; public readonly Board Board; readonly Process _v; Process? _a; readonly Dictionary<string, Feed> _src = []; readonly Lock _sl = new(); volatile bool _stop; public readonly List<string> Log = []; readonly NamedPipeServerStream _in; long _t0, _best = long.MaxValue; readonly ManualResetEventSlim _known = new(); readonly Ring _pic, _snd; Parts? _rec;
+    public long T0 => _t0; public bool Ready => _t0 != 0 && _snd.Last > 0 && _pic.Last > 0; public bool Running { get; private set; } = true; public string Problem { get; private set; } = ""; public string Size { get; private set; } = ""; public double AudioBehindMs; public readonly float[] Peaks = new float[32]; public long MixClip;
+    public long Held => _pic.Held + _snd.Held; public double HeldSecs => _pic.Secs; public bool Recording => _rec is not null; public Parts? Unfinished => _rec; public List<string> Tracks => _s.Tracks; public double RecSecs => _pic.RecSecs; public int[] Pids => _a is null ? [_v.Id] : [_v.Id, _a.Id]; public List<Feed> Sources { get { lock (_sl) return [.. _src.Values]; } }
 
-    public Engine(Job s, Win.App w)
+    public Engine(Job s)
     {
-        var q = s.Quality; string size = "width=-2:height=-2"; if (q.Height > 0 && q.Height != w.H) size = $"width={(int)Math.Round(w.W * (double)q.Height / w.H / 2) * 2}:height={q.Height}:scale_mode={(q.Height > w.H ? "bicubic" : "bilinear")}"; _s = s; _n = s.Tracks.Count + 1; _pic = new(s.HoldSecs, s.LimitBytes, true); _snd = new(s.HoldSecs + 5, 600_000_000, false);
-        _v = Start($"{s.Coder.Init} -filter_complex gfxcapture=hwnd={w.Hwnd}:max_framerate=1000:{size}:resize_mode=scale_aspect,showinfo=checksum=0{s.Coder.Chain}[v] -map [v] -fps_mode:v cfr -r:v {q.Fps} {s.Coder.Args(q, q.Level, q.MaxMbps)} {Out}"); // 1000 takes every picture Windows shows and keeps the nearest. Asking for just 60 missed some whenever the screen followed the game's own speed
+        var q = s.Quality; _s = s; Board = new(s.Screen, s.Window, s.Layers, q.Height, q.Fps); Size = $"{Board.W}x{Board.H}"; _n = s.Tracks.Count + 1; _pic = new(s.HoldSecs, s.LimitBytes, true); _snd = new(s.HoldSecs + 5, 600_000_000, false);
+        string id = "snapback-" + Guid.NewGuid().ToString("N"); var pipe = new NamedPipeServerStream(id, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, 0, 1 << 23); _in = pipe; _v = Start($"-f rawvideo -pix_fmt nv12 -video_size {Board.W}x{Board.H} -framerate {q.Fps} -blocksize 1048576 -i \\\\.\\pipe\\{id} -map 0:v {s.Coder.Args(q, q.Level, q.MaxMbps)} {Out}");
+        new Thread(() => { try { pipe.WaitForConnection(); Board.Run(pipe); } catch (Exception e) { Board.Problem = e.Message; } Board.Dispose(); if (!_stop && Problem == "") Problem = Board.Problem; }) { IsBackground = true, Name = "Picture", Priority = ThreadPriority.Highest }.Start(); new Thread(() => { for (int i = 0; i < 1000 && Board.T0 == 0 && !_stop && Running; i++) Thread.Sleep(5); if (Board.T0 != 0) _best = Board.T0; _known.Set(); }) { IsBackground = true }.Start();
         new Thread(Says) { IsBackground = true }.Start(); new Thread(() => Go(() => _pic.Read(_v.StandardOutput.BaseStream))) { IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start(); new Thread(() => Go(Mixes)) { IsBackground = true, Priority = ThreadPriority.Highest }.Start();
     }
     static string Out => $"-output_ts_offset {Lead} -avoid_negative_ts disabled -f mpegts -mpegts_flags +pat_pmt_at_frames -muxdelay 0 -muxpreload 0 -flush_packets 1 pipe:1";
@@ -64,37 +73,32 @@ public sealed class Engine : IDisposable
     void Go(Action a) { try { a(); } catch (IOException) { } catch (Exception e) { if (!_stop) Problem = e.Message; } }
     void Note(string l) { lock (Log) { Log.Add(l); if (Log.Count > 400) Log.RemoveAt(0); } }
 
-    /// <summary>FFmpeg counts from the first frame without saying when that was. Each frame it reports can only arrive late, so the earliest arrival shows the true start.</summary>
     void Says()
     {
-        var rx = new Regex(@"n:\s*(\d+) pts:\s*(-?\d+) "); int n = 0; while (_v.StandardError.ReadLine() is { } l)
-        {
-            long now = Win.Now; if (l.Contains("showinfo")) { if (rx.Match(l) is { Success: true } m) { Frames++; long ps = long.Parse(m.Groups[2].Value); if (_lastPts > 0 && ps - _lastPts > 300_000) { Gaps++; LongestGapMs = Math.Max(LongestGapMs, (ps - _lastPts) / 1e4); } _lastPts = ps; if (n < 120) { _best = Math.Min(_best, now - long.Parse(m.Groups[2].Value)); if (++n == 120) _known.Set(); } } continue; }
-            if (Regex.Match(l, @"Video: (?:hevc|h264).*?(\d{3,5}x\d{3,5})") is { Success: true } z) Size = z.Groups[1].Value; Note(l);
-        }
-        Running = false; _known.Set(); if (!_stop && Problem == "") Problem = "The window closed or the capture stopped.";
+        while (_v.StandardError.ReadLine() is { } l) Note(l);
+        Running = false; _known.Set(); Board.Stop(); try { _in.Dispose(); } catch { } if (!_stop && Problem == "") Problem = Board.Problem != "" ? Board.Problem : "The recording stopped by itself.";
     }
 
     /// <summary>Say which programs and devices belong to which track right now. New ones start, missing ones stop, and the tracks themselves never change length.</summary>
-    public void SetSources(IEnumerable<(string key, int track, Func<(IAudioClient?, int, string)> open)> want)
+    public void SetSources(IEnumerable<(string key, int track, float gain, Func<(IAudioClient?, int, string)> open)> want)
     {
         if (_t0 == 0 || _stop) return; lock (_sl)
         {
-            var w = want.DistinctBy(x => x.key).ToDictionary(x => x.key); foreach (var k in _src.Keys.Where(k => !w.ContainsKey(k)).ToList()) { _src[k].s.Stop(); _src.Remove(k); }
-            foreach (var x in w.Values) if (_src.TryGetValue(x.key, out var o)) { if (o.track != x.track) _src[x.key] = (o.s, x.track); } else _src[x.key] = (new Source(x.key, _t0, x.open), x.track);
+            var w = want.DistinctBy(x => x.key).ToDictionary(x => x.key); foreach (var k in _src.Keys.Where(k => !w.ContainsKey(k)).ToList()) { _src[k].S.Stop(); _src.Remove(k); }
+            foreach (var x in w.Values) if (_src.TryGetValue(x.key, out var o)) { o.Track = x.track; o.Gain = x.gain; } else _src[x.key] = new(x.key, new Source(x.key, _t0, x.open), x.track, x.gain);
         }
     }
     void Mixes()
     {
-        _known.Wait(3000); if (_stop) return; if (_best == long.MaxValue) { if (Problem == "") Problem = "No picture arrived from that window."; return; } _t0 = _best;
+        _known.Wait(6000); if (_stop || _best == long.MaxValue) return; _t0 = _best;
         _a = Start($"-f f32le -ar 48000 -ac {_n * 2} -probesize 32 -analyzeduration 0 -i pipe:0 -filter_complex \"[0:a]asplit={_n}" + string.Concat(Enumerable.Range(0, _n).Select(i => $"[a{i}]")) + ";" + string.Join(";", Enumerable.Range(0, _n).Select(i => $"[a{i}]pan=stereo|c0=c{i * 2}|c1=c{i * 2 + 1}[m{i}]")) + "\" " + string.Concat(Enumerable.Range(0, _n).Select(i => $"-map [m{i}] ")) + $"-c:a aac -b:a 320k {Out}");
         new Thread(() => Go(() => _snd.Read(_a.StandardOutput.BaseStream))) { IsBackground = true }.Start(); new Thread(() => { while (_a.StandardError.ReadLine() is { } l) Note(l); }) { IsBackground = true }.Start();
         var to = _a.StandardInput.BaseStream; long done = 0; const int N = 480; int ch = _n * 2; var mix = new float[N * ch]; var one = new float[N * 2]; var bytes = new byte[mix.Length * 4];
         while (!_stop)
         {
             long now = (long)((Int128)(Win.Now - _t0) * Source.Hz / 10_000_000) - Source.Hz / 5; if (now - done < N) { Thread.Sleep(4); continue; } AudioBehindMs = (now - done) / 48.0; Array.Clear(mix);
-            lock (_sl) foreach (var (s, t) in _src.Values) { s.Take(done, N, one); int c = (t + 1) * 2; for (int i = 0; i < N; i++) { float a = one[i * 2], b = one[i * 2 + 1]; mix[i * ch + c] += a; mix[i * ch + c + 1] += b; mix[i * ch] += a; mix[i * ch + 1] += b; } }
-            for (int i = 0; i < mix.Length; i++) { float v = Math.Clamp(mix[i], -1, 1); mix[i] = v; int t = i % ch / 2; Peaks[t] = Math.Max(Math.Abs(v), i < ch ? Peaks[t] * 0.9f : Peaks[t]); }
+            lock (_sl) foreach (var f in _src.Values) { f.S.Take(done, N, one); f.Turn(one, N); int c = (f.Track + 1) * 2; for (int i = 0; i < N; i++) { float a = one[i * 2], b = one[i * 2 + 1]; if (c > 0) { mix[i * ch + c] += a; mix[i * ch + c + 1] += b; } mix[i * ch] += a; mix[i * ch + 1] += b; } }
+            for (int i = 0; i < mix.Length; i++) { float v = mix[i]; int t = i % ch / 2; if (t == 0 && Math.Abs(v) > 1) MixClip = Win.Now; mix[i] = v = Math.Clamp(v, -1, 1); Peaks[t] = Math.Max(Math.Abs(v), i < ch ? Peaks[t] * 0.9f : Peaks[t]); }
             Buffer.BlockCopy(mix, 0, bytes, 0, bytes.Length); to.Write(bytes); done += N;
         }
     }
@@ -140,5 +144,5 @@ public sealed class Engine : IDisposable
         }
         catch { try { File.Delete(part); } catch { } throw; }
     }
-    public void Dispose() { _stop = true; _known.Set(); lock (_sl) { foreach (var x in _src.Values) x.s.Stop(); _src.Clear(); } foreach (var p in new[] { _v, _a }) if (p is not null) { try { p.Kill(); p.WaitForExit(1000); } catch { } p.Dispose(); } _pic.Clear(); _snd.Clear(); }
+    public void Dispose() { _stop = true; Board.Stop(); _known.Set(); lock (_sl) { foreach (var x in _src.Values) x.S.Stop(); _src.Clear(); } foreach (var p in new[] { _v, _a }) if (p is not null) { try { p.Kill(); p.WaitForExit(1000); } catch { } p.Dispose(); } try { _in.Dispose(); } catch { } _pic.Clear(); _snd.Clear(); }
 }

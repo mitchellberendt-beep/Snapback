@@ -7,21 +7,25 @@ namespace Snapback.Capture;
 
 public enum Sort { Game, Chat, Music, Other, LeaveOut }
 /// <summary>A program that is making sound, or can. Its helpers are counted with it.</summary>
-public sealed class SoundApp { public string Exe = "", Name = "", Path = ""; public HashSet<int> Roots = []; public float Level; public bool Active; public Sort Sort; public string Why = ""; }
+public sealed class SoundApp { public string Exe = "", Name = "", Path = ""; public HashSet<int> Roots = []; public float Level; public bool Active; public Sort Sort; public string Why = ""; /// <summary>Its sound would come twice, because it started another program that is listened to.</summary>
+    public bool Doubled; }
 
 /// <summary>Lists the programs Windows has a sound session for, and sorts them. It reads names and levels only; nothing is recorded here.</summary>
 public static class Finder
 {
     record P(int Pid, int Parent, string Exe);
     /// <summary>During automated checks, nothing but these programs is ever looked at, listened to or captured.</summary>
-    public static HashSet<string>? Only;
+    public static HashSet<string>? Only = Cam.Testing ? [.. (Environment.GetEnvironmentVariable("SNAPBACK_ONLY") ?? "").Split(',')] : null; static readonly List<(string exe, IAudioMeterInformation m)> _meters = [];
+    /// <summary>How loud each program is at this moment. Only the numbers Windows keeps are read. Call it from the thread that calls Look.</summary>
+    public static Dictionary<string, float> Levels() { var d = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase); foreach (var (x, m) in _meters) if (m.GetPeakValue(out float v) >= 0) d[x] = Math.Max(d.GetValueOrDefault(x), v); return d; }
+    public static void Quiet() { foreach (var (_, m) in _meters) Marshal.ReleaseComObject(m); _meters.Clear(); }
     public static List<SoundApp> Look(Rules rules, string? game)
     {
-        var ps = Procs(); var l = new Dictionary<string, SoundApp>(StringComparer.OrdinalIgnoreCase); int me = Environment.ProcessId; var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); if (e.EnumAudioEndpoints(0, 1, out var c) < 0) return []; c.GetCount(out uint n); var iid = typeof(IAudioSessionManager2).GUID;
+        Quiet(); var ps = Procs(); var l = new Dictionary<string, SoundApp>(StringComparer.OrdinalIgnoreCase); int me = Environment.ProcessId; var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); if (e.EnumAudioEndpoints(0, 1, out var c) < 0) return []; c.GetCount(out uint n); var iid = typeof(IAudioSessionManager2).GUID;
         for (uint i = 0; i < n; i++)
         {
             if (c.Item(i, out var d) < 0 || d.Activate(ref iid, 23, 0, out var o) < 0) continue; if (((IAudioSessionManager2)o).GetSessionEnumerator(out var se) < 0) continue; se.GetCount(out int k);
-            for (int j = 0; j < k; j++) { if (se.GetSession(j, out var s) < 0) continue; s.GetState(out int st); s.GetProcessId(out int pid); float v = 0; if (s is IAudioMeterInformation m) m.GetPeakValue(out v); bool sys = s.IsSystemSoundsSession() == 0; Marshal.ReleaseComObject(s); if (sys || st == 2 || pid == 0 || pid == me || !ps.TryGetValue(pid, out var p)) continue; var a = Add(l, p, ps); a.Level = Math.Max(a.Level, v); a.Active |= st == 1; }
+            for (int j = 0; j < k; j++) { if (se.GetSession(j, out var s) < 0) continue; s.GetState(out int st); s.GetProcessId(out int pid); float v = 0; if (s is IAudioMeterInformation m) m.GetPeakValue(out v); bool sys = s.IsSystemSoundsSession() == 0; if (sys || st == 2 || pid == 0 || pid == me || !ps.TryGetValue(pid, out var p)) { Marshal.ReleaseComObject(s); continue; } var a = Add(l, p, ps); if (s is IAudioMeterInformation mi && (Only is null || Only.Contains(a.Exe))) _meters.Add((a.Exe, mi)); else Marshal.ReleaseComObject(s); a.Level = Math.Max(a.Level, v); a.Active |= st == 1; }
             Marshal.ReleaseComObject(se); Marshal.ReleaseComObject(o); Marshal.ReleaseComObject(d);
         }
         // The game is listened to from the start, even before its first sound.
@@ -29,7 +33,7 @@ public static class Finder
         if (Only is not null) foreach (var k in l.Keys.Where(k => !Only.Contains(k)).ToList()) l.Remove(k);
         foreach (var a in l.Values) { (a.Sort, a.Why) = rules.For(a.Exe, a.Path, game); if (a.Name == System.IO.Path.GetFileNameWithoutExtension(a.Exe) && a.Exe.Equals(game, StringComparison.OrdinalIgnoreCase) && Win.Find(a.Exe) is { } w) a.Name = w.Name; }
         // Windows gives a program's sound together with everything it started, so a launcher would bring the game along and it would be heard twice.
-        foreach (var a in l.Values) if (a.Sort != Sort.LeaveOut) foreach (var b in l.Values) if (a != b && b.Roots.Any(r => Above(r, ps).Any(a.Roots.Contains))) { a.Sort = Sort.LeaveOut; a.Why = $"it started {b.Name}, whose sound would be doubled"; }
+        foreach (var a in l.Values) if (a.Sort != Sort.LeaveOut) foreach (var b in l.Values) if (a != b && b.Roots.Any(r => Above(r, ps).Any(a.Roots.Contains))) { a.Sort = Sort.LeaveOut; a.Doubled = true; a.Why = $"it started {b.Name}, whose sound would be doubled"; }
         return [.. l.Values.OrderBy(a => a.Sort).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)];
     }
     static SoundApp Add(Dictionary<string, SoundApp> l, P p, Dictionary<int, P> ps)
@@ -135,23 +139,3 @@ public sealed class Rules
         """;
 }
 
-/// <summary>Which tracks there are and where each program goes. Kept for each game.</summary>
-public sealed class Plan
-{
-    public const int Most = 7 /* Snapback shows eight: the full mix and seven more */; public List<string> Tracks { get; set; } = ["Game", "Microphone", "Voice chat", "Music and browser", "Other"];
-    /// <summary>What a track started as, so that sorting still finds it after it is renamed.</summary>
-    public List<string> Kinds { get; set; } = ["Game", "Microphone", "Voice chat", "Music and browser", "Other"];
-    public string? Kind(string k) { int i = Kinds.IndexOf(k); return i >= 0 ? Tracks[i] : Joined.TryGetValue(k, out var j) && Tracks.Contains(j) ? j : null; } /// <summary>Where a kind of sound went when its own track was combined into another.</summary>
-    public Dictionary<string, string> Joined { get; set; } = [];
-    public void Add(string n) { Tracks.Add(n); Kinds.Add(""); } public void Remove(int i) { Tracks.RemoveAt(i); Kinds.RemoveAt(i); }
-    /// <summary>Only what the user changed: a program to a track, or to nothing to leave it out.</summary>
-    public Dictionary<string, string> Moved { get; set; } = new(StringComparer.OrdinalIgnoreCase); public string? Device { get; set; } public string? DeviceTrack { get; set; }
-    public string Of(SoundApp a) { if (Moved.TryGetValue(a.Exe, out var t) && (t == "" || Tracks.Contains(t))) return t; if (a.Sort == Sort.LeaveOut) return ""; string d = a.Sort switch { Sort.Game => "Game", Sort.Chat => "Voice chat", Sort.Music => "Music and browser", _ => "Other" }; return Kind(d) ?? Kind("Other") ?? ""; }
-    /// <summary>Everything on one track goes to another, and the first one is gone.</summary>
-    public void Combine(int from, int to, IEnumerable<SoundApp> apps) { string a = Tracks[from], b = Tracks[to]; foreach (var x in apps.Where(x => Of(x) == a).ToList()) Moved[x.Exe] = b; foreach (var k in Moved.Where(m => m.Value == a).Select(m => m.Key).ToList()) Moved[k] = b; if (DeviceTrack == a) DeviceTrack = b; if (Kinds[from] != "") Joined[Kinds[from]] = b; foreach (var k in Joined.Where(j => j.Value == a).Select(j => j.Key).ToList()) Joined[k] = b; Remove(from); }
-    public void Rename(int i, string to) { var old = Tracks[i]; foreach (var k in Moved.Where(m => m.Value == old).Select(m => m.Key).ToList()) Moved[k] = to; if (DeviceTrack == old) DeviceTrack = to; foreach (var k in Joined.Where(j => j.Value == old).Select(j => j.Key).ToList()) Joined[k] = to; Tracks[i] = to; }
-    static string Path => System.IO.Path.Combine(Store.Dir, "track plans.json");
-    static Dictionary<string, Plan> All() { try { return new(JsonSerializer.Deserialize<Dictionary<string, Plan>>(System.IO.File.ReadAllText(Path)) ?? [], StringComparer.OrdinalIgnoreCase); } catch { return new(StringComparer.OrdinalIgnoreCase); } }
-    public static Plan Load(string game) { if (!All().TryGetValue(game, out var p)) return new(); p.Moved = new(p.Moved, StringComparer.OrdinalIgnoreCase); return p; }
-    public void Save(string game) { var a = All(); a[game] = this; Directory.CreateDirectory(Store.Dir); System.IO.File.WriteAllText(Path, JsonSerializer.Serialize(a, new JsonSerializerOptions { WriteIndented = true })); }
-}

@@ -87,7 +87,7 @@ public partial class MainWindow
         if (_tour is not null) return; if (WindowState != WindowState.Maximized && (ActualWidth < 1120 || ActualHeight < 720) && ShowActivated) { Width = Math.Max(ActualWidth, 1180); Height = Math.Max(ActualHeight, 760); }
         if (_full) FullScreen(false); if (_mini) Mini(false); _files.EndPeek(); var l = new List<Step>(); bool all = part == "all"; if (all) l.AddRange(StepsStart()); if (all || part == "watch") l.AddRange(StepsWatch()); if (all || part == "edit") l.AddRange(StepsEdit()); if (all || part == "render") l.AddRange(StepsRender());
         l.Add(new("All set", all ? "That's the tour" : "That's it", "The Help tab has every instruction, and you can replay the tour or just one part of it there any time. If you only want to watch or only want to edit, Settings can switch the View or Edit tab off.", () => Where(TabHelp)));
-        _tour = new Tour(this, l); _tour.Ended += _ => { S.TourDue = false; S.Save(); _tour = null; bool was = _practice is not null; EndPractice(); if (all && was && !_leaving && !Full) TabView.IsChecked = true; ApplyModes(); if (ShowActivated) { Activate(); Refocus(); } }; ApplyModes(); _tour.Show();
+        _tour = new Tour(this, l); _tour.Ended += _ => { S.TourDue = false; S.Save(); _tour = null; bool was = _practice is not null; EndPractice(); if (all && was && !_leaving && !Full) TabView.IsChecked = true; ApplyModes(); if (ShowActivated) { Activate(); Refocus(); } MaybeAskReplay(); }; ApplyModes(); _tour.Show();
     }
     /// <summary>Practice happens on a clip that comes with Snapback, in a project of its own, so nothing real can be changed.</summary>
     void PracticeView()
