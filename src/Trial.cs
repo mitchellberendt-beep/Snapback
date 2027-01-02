@@ -52,7 +52,7 @@ public static class Watch
     /// <summary>The close button, Alt+F4 and the taskbar come with a menu command first. A bare close message comes from another program.</summary>
     public static void Listen(Window w) => w.SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(w).Handle)!.AddHook((nint h, int msg, nint p, nint l, ref bool handled) =>
     {
-        if (msg == 0x112 && ((int)p & 0xFFF0) == 0xF060) { _xAt = Environment.TickCount64; Log.Write("asked to close: close button, Alt+F4 or taskbar"); } else if (msg == 0x10 && Environment.TickCount64 - _xAt > 1000) Log.Write("asked to close: close message" + (InSendMessage() ? " from another program" : " from Snapback itself or posted")); else if (msg == 0x11) Log.Write("asked to close: Windows is signing out or restarting"); return 0;
+        if (msg == 0x112 && ((int)p & 0xFFF0) == 0xF060) { _xAt = Environment.TickCount64; Log.Write("asked to close: close button, Alt+F4 or taskbar"); } else if (msg == 0x10 && Environment.TickCount64 - _xAt > 1000) Log.Write("asked to close: close message" + (InSendMessage() ? " from another program" : " from Snapback itself or posted")); else if (msg == 0x11) { Log.Write("asked to close: Windows is shutting down, restarting or signing out"); if (w is MainWindow m && !m.EndSession()) handled = true; } return 0;
     });
     [DllImport("user32")] static extern bool InSendMessage();
 }

@@ -20,9 +20,10 @@ public sealed class Timeline : FrameworkElement
     static readonly Pen OverPen = new(new SolidColorBrush(Color.FromRgb(0xF7, 0xCE, 0x6E)), 1.5); public event Action<Clip, string>? ClipTool; public event Action<string, object?>? OverTool;
     /// <summary>Only the picture lane, for trimming a clip in View. Pieces stay in order and next to each other, and dragging an edge closes up behind it.</summary>
     public bool Slim; double _scroll0;
-    public double LaneH(int i) => Slim ? 0 : Wave(i) ? 40 : 22; double LaneY(int i) { double y = 0; for (int k = 0; k < i; k++) y += LaneH(k); return y; }
+    bool[] _has = new bool[Project.MostRows]; /// <summary>Rows without sound in any clip take no space.</summary>
+    public bool HasRow(int i) => i >= 0 && i < _has.Length && _has[i]; public double LaneH(int i) => Slim || !HasRow(i) ? 0 : Wave(i) ? 40 : 22; double LaneY(int i) { double y = 0; for (int k = 0; k < i; k++) y += LaneH(k); return y; }
     /// <summary>Whether a track shows its waveform.</summary>
-    public Func<int, bool> Wave = i => i == 0; public int Lanes = 1;
+    public Func<int, bool> Wave = i => i == 0; public int Lanes;
     public Project P = new(); public object? Selected; public double Pps = 40, Scroll, Position; public (double a, double b)? Range; public ScrollBar? Bar;
 
     public event Action<double, bool>? Scrub; public event Action? SelectionChanged, Changing, Committed, RangeChanged; public event Action<object?, double>? Menu; public event Action<string[], double, bool>? Dropped;
@@ -73,7 +74,7 @@ public sealed class Timeline : FrameworkElement
         _head.InvalidateVisual();
     }
     public void Sync() { double max = Math.Max(0, Total * Pps - ActualWidth + 200); Scroll = Math.Clamp(Scroll, 0, max); if (Bar is null) return; Bar.Maximum = max; Bar.ViewportSize = ActualWidth; Bar.LargeChange = ActualWidth * 0.8; Bar.SmallChange = 40; Bar.Value = Scroll; }
-    public void Refresh() { Lanes = Math.Max(1, P.Clips.Count > 0 ? P.Clips.Max(c => c.Tracks) : 1); Lanes = Math.Min(Lanes, 8); if (Range is { } g && g.b > P.Length + 0.01) { Range = g.a < P.Length - 0.05 ? (g.a, P.Length) : null; RangeChanged?.Invoke(); } LayoutMusic(); Sync(); InvalidateMeasure(); InvalidateVisual(); _head.InvalidateVisual(); }
+    public void Refresh() { _has = P.RowsUsed(); Lanes = Array.LastIndexOf(_has, true) + 1; if (Range is { } g && g.b > P.Length + 0.01) { Range = g.a < P.Length - 0.05 ? (g.a, P.Length) : null; RangeChanged?.Invoke(); } LayoutMusic(); Sync(); InvalidateMeasure(); InvalidateVisual(); _head.InvalidateVisual(); }
     public void Fit() { if (Total <= 0 || ActualWidth < 50) return; Pps = Math.Clamp((ActualWidth - 40) / Total, 0.02, 2000); Scroll = 0; Refresh(); }
     protected override void OnRenderSizeChanged(SizeChangedInfo i) { base.OnRenderSizeChanged(i); double was = i.PreviousSize.Width, now = i.NewSize.Width; if (i.WidthChanged && was > 100 && now > 100) { double k = now / was; Pps = Math.Clamp(Pps * k, 0.02, 2400); Scroll *= k; InvalidateVisual(); _head.InvalidateVisual(); } Sync(); }
 
@@ -101,7 +102,7 @@ public sealed class Timeline : FrameworkElement
     protected override void OnRender(DrawingContext d)
     {
         double W = ActualWidth, H = Math.Max(ActualHeight, WantedHeight); d.DrawRectangle(Bg, null, new Rect(0, 0, W, ActualHeight)); d.DrawRectangle(Ruler, null, new Rect(0, 0, W, RulerH));
-        for (int i = 0; i < Lanes; i++) d.DrawRectangle(i % 2 == 0 ? LaneA : LaneB, null, new Rect(0, Top + VideoH + LaneY(i), W, LaneH(i)));
+        for (int i = 0; i < Lanes; i++) if (LaneH(i) > 0) d.DrawRectangle(i % 2 == 0 ? LaneA : LaneB, null, new Rect(0, Top + VideoH + LaneY(i), W, LaneH(i)));
         d.DrawRectangle(LaneB, null, new Rect(0, MusicY, W, MusicRows * MusicH));
         // ruler
         double[] steps = [1 / 60.0, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600]; double st = steps.FirstOrDefault(s => s * Pps >= 74, 7200);
@@ -159,10 +160,10 @@ public sealed class Timeline : FrameworkElement
         // audio lanes
         for (int i = 0; i < (Slim ? 0 : Lanes); i++)
         {
-            double y = r.Top + VideoH + LaneY(i); bool has = i < c.Tracks && c.Freeze == 0, on = has && i < P.TrackOn.Count && P.TrackOn[i]; var lane = new Rect(r.Left + 0.5, y + 1, Math.Max(1, r.Width - 1), LaneH(i) - 2);
+            if (!HasRow(i)) continue; double y = r.Top + VideoH + LaneY(i); int src = c.TrackIn(i); bool has = src >= 0 && c.Freeze == 0, on = has && i < P.TrackOn.Count && P.TrackOn[i]; var lane = new Rect(r.Left + 0.5, y + 1, Math.Max(1, r.Width - 1), LaneH(i) - 2);
             if (!has) { d.PushOpacity(0.35); d.DrawRoundedRectangle(LaneB, Grid, lane, 2, 2); d.Pop(); continue; }
             d.PushOpacity(on ? 0.28 : 0.10); d.DrawRoundedRectangle(Ui.TrackColor[i], null, lane, 2, 2); d.Pop();
-            if (Wave(i) && WaveOf(c.Path, c.Tracks) is { } w) { d.PushOpacity(on ? 1 : 0.35); DrawWave(d, w, i, lane, l, rt, x => c.ToSource((x - r.Left) / Pps), Ui.TrackColor[i], c.Volume * (i < P.TrackVol.Count ? P.TrackVol[i] : 1), x => c.FadeAt((x - r.Left) / Pps)); d.Pop(); }
+            if (Wave(i) && WaveOf(c.Path, c.Tracks) is { } w) { d.PushOpacity(on ? 1 : 0.35); DrawWave(d, w, src, lane, l, rt, x => c.ToSource((x - r.Left) / Pps), Ui.TrackColor[i], c.Volume * (i < P.TrackVol.Count ? P.TrackVol[i] : 1), x => c.FadeAt((x - r.Left) / Pps)); d.Pop(); }
         }
         if (!Slim) DrawFades(d, new Rect(r.Left, r.Top + VideoH, r.Width, LaneY(Lanes)), c.FadeIn, c.FadeOut, new Point(0, r.Top + VideoH));
         d.DrawLine(Edge, new Point(r.Right, r.Top), new Point(r.Right, r.Bottom));

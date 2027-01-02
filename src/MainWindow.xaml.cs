@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         _sayTimer.Tick += (_, _) => { _sayTimer.Stop(); Status.Text = ""; }; _idle.Tick += (_, _) => { _idle.Stop(); if (_full) { Video.HideCursor = true; if (_fsBar is { IsMouseOver: false }) _fsBar.Hide(); } };
         CompositionTarget.Rendering += Frame; PreviewKeyDown += OnKey; Closing += OnClose; DragOver += (_, e) => { if (Timeline.Files(e.Data).Length == 0) e.Effects = DragDropEffects.None; e.Handled = true; };
         Drop += (_, e) => { var f = Timeline.Files(e.Data); LeaveQueue(); if (Editing) AddToTimeline(f); else if (f.FirstOrDefault(x => Paths.IsVideo(x) || Paths.IsAudio(x)) is { } x) Open(x); };
-        Loaded += (_, _) => { StartCapture(); MoveTab(false); InitModes(); }; SizeChanged += (_, _) => { if (Editing) BuildTabs(); }; InitEdit(); InitTrim(); InitLook(); ContentRendered += (_, _) => { Library.I.StartWatching(); WatchUpdates(); Soon("tour", () => { MaybeTour(); MaybeAskReplay(); }, 500); };
+        Loaded += (_, _) => { StartCapture(); MoveTab(false); InitModes(); }; SizeChanged += (_, _) => { if (Editing) BuildTabs(); }; InitEdit(); InitTrim(); InitLook(); ContentRendered += (_, _) => { Library.I.StartWatching(); WatchUpdates(); Soon("tour", () => { MaybeTour(); MaybeAskReplay(); }, 500); if (Json.Kept.Count > 0) Say($"Some of what Snapback saved couldn't be read, so an earlier copy or the usual settings are used. The unreadable file was kept: {Json.Kept[0]}", true); };
     }
 
     // ------------------------------------------------------------ opening and playing
@@ -371,8 +371,8 @@ public partial class MainWindow : Window
 
     void OnClose(object? s, System.ComponentModel.CancelEventArgs e)
     {
-        StopRecording(); _askedNow = true; _tour?.End(false); _askedNow = false; if (HoldOpen()) { e.Cancel = true; return; }
-        if (Exporter.Jobs.Any(j => !j.Done && !j.Failed) && !Ui.Confirm(this, "Export still running", "Closing now will cancel the export that's in progress.", "Close anyway") || !TrimMayClose() || !MayLeaveAll()) { e.Cancel = true; return; }
-        if (_full) FullScreen(false); if (_mini) Mini(false); S.Maximized = WindowState == WindowState.Maximized; var r = RestoreBounds; if (!r.IsEmpty) S.Bounds = [r.X, r.Y, r.Width, r.Height]; S.Save(); SaveProject(); Library.I.Flush(); CompositionTarget.Rendering -= Frame; Watch.Why(_quit ? "Quit was chosen, or the recording was finished first" : "the main window was closed"); EndCapture(); _v?.Dispose(); Eng?.Dispose(); FF.KillAll();
+        StopRecording(); _askedNow = true; _tour?.End(false); _askedNow = false; if (!_ending && HoldOpen()) { e.Cancel = true; return; }
+        if (!_ending && (Exporter.Jobs.Any(j => !j.Done && !j.Failed) && !Ui.Confirm(this, "Export still running", "Closing now will cancel the export that's in progress.", "Close anyway") || !TrimMayClose() || !MayLeaveAll())) { e.Cancel = true; return; }
+        if (_full) FullScreen(false); if (_mini) Mini(false); S.Maximized = WindowState == WindowState.Maximized; var r = RestoreBounds; if (!r.IsEmpty) S.Bounds = [r.X, r.Y, r.Width, r.Height]; S.Save(); SaveProject(); Library.I.Flush(); CompositionTarget.Rendering -= Frame; Watch.Why(_ending ? "Windows is shutting down, restarting or signing out" : _quit ? "Quit was chosen, or the recording was finished first" : "the main window was closed"); EndCapture(); _v?.Dispose(); Eng?.Dispose(); FF.KillAll();
     }
 }

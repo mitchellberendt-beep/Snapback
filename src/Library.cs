@@ -57,8 +57,7 @@ public sealed class Settings
     [System.Text.Json.Serialization.JsonIgnore] public bool Moves => Animations && System.Windows.SystemParameters.ClientAreaAnimation;
     /// <summary>The colour theme. Empty is the standard look, "custom" uses the two colours below.</summary>
     public string Theme { get; set; } = ""; public string ThemeBg { get; set; } = "#0A0E17"; public string ThemeAccent { get; set; } = "#4FB3D9";
-    public bool RecentGames { get; set; } /// <summary>The strips of recent games made way for Recently captured once. They can be switched on again.</summary>
-    public bool StripsGone { get; set; }
+    public bool RecentGames { get; set; }
     /// <summary>Show where TikTok's own buttons and captions will cover the picture.</summary>
     public bool SafeZone { get; set; } = true;
     /// <summary>How the TikTok preview in View frames a clip.</summary>
@@ -74,7 +73,8 @@ public sealed class Settings
 
     static readonly string File_ = Paths.In("settings.json");
     public static Settings Current { get; private set; } = Load();
-    static Settings Load() { var have = Json.Read<Settings>(File_); FirstRun = have is null; var s = have ?? new() { TourDue = true }; if (!s.FunnyGone) { s.Marks.RemoveAll(m => m == "Funny"); s.FunnyGone = true; } if (!s.StripsGone) { s.RecentGames = false; s.StripsGone = true; } if (!s.AudioMoved) { if (s.AudioFolder == Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)) s.AudioFolder = Downloads; s.AudioMoved = true; } s.TagUsed = new(s.TagUsed, StringComparer.OrdinalIgnoreCase); s.TagKinds = new(s.TagKinds, StringComparer.OrdinalIgnoreCase); s.GameFolders = new(s.GameFolders, StringComparer.OrdinalIgnoreCase); return s; }
+    // An update only ever adds or converts settings. It never puts one back to its default: what somebody chose stays.
+    static Settings Load() { var have = Json.Read<Settings>(File_); FirstRun = have is null; var s = have ?? new() { TourDue = true }; if (!s.FunnyGone) { s.Marks.RemoveAll(m => m == "Funny"); s.FunnyGone = true; } if (!s.AudioMoved) { if (s.AudioFolder == Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)) s.AudioFolder = Downloads; s.AudioMoved = true; } s.TagUsed = new(s.TagUsed, StringComparer.OrdinalIgnoreCase); s.TagKinds = new(s.TagKinds, StringComparer.OrdinalIgnoreCase); s.GameFolders = new(s.GameFolders, StringComparer.OrdinalIgnoreCase); return s; }
     public void Save() => Json.Write(File_, this);
 }
 
@@ -85,8 +85,24 @@ public static class Json
     public static T? Parse<T>(string s) => JsonSerializer.Deserialize<T>(s, O);
     public static T? Read<T>(string f) where T : class
     {
-        foreach (var p in new[] { f, f + ".bak" }) try { if (File.Exists(p)) return Parse<T>(File.ReadAllText(p)); } catch (Exception e) { Log.Write($"reading {p}: {e.Message}"); }
+        foreach (var p in new[] { f, f + ".bak" })
+            for (int i = 0; File.Exists(p); i++)
+                try { if (Parse<T>(File.ReadAllText(p)) is { } v) return v; throw new JsonException("it is empty"); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && i < 10) { Thread.Sleep(50); } // something else has it open for a moment
+                catch (Exception e) { Log.Write($"reading {p}: {e.Message}"); Aside(p); break; }
         return null;
+    }
+    /// <summary>Files that couldn't be read, each with the copy that was kept of it.</summary>
+    public static readonly List<string> Kept = [];
+    /// <summary>Keep a copy of a file that can't be read, before anything new is written in its place.</summary>
+    public static void Aside(string f)
+    {
+        try
+        {
+            var have = new DirectoryInfo(Path.GetDirectoryName(f)!).GetFiles(Path.GetFileName(f) + ".*.damaged"); var b = File.ReadAllBytes(f); if (have.Any(x => x.Length == b.Length && File.ReadAllBytes(x.FullName).AsSpan().SequenceEqual(b))) return;
+            var to = $"{f}.{DateTime.Now:yyyy-MM-dd HH.mm.ss}.damaged"; File.WriteAllBytes(to, b); lock (Kept) Kept.Add(to); Log.Write("kept a copy: " + to);
+        }
+        catch (Exception e) { Log.Write($"keeping a copy of {f}: {e.Message}"); }
     }
     /// <summary>Write to a temporary file first, so a crash can never leave a half-written one.</summary>
     public static void Write<T>(string f, T v)

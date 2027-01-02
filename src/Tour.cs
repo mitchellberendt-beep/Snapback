@@ -144,7 +144,7 @@ public partial class MainWindow
             new("Editing", "Split and trim", "S cuts at the orange line. Drag the edge of a clip's picture to trim it. Delete removes a piece and closes the gap. Ctrl+Z undoes anything.", () => Where(LineBox), "Try it: press S", () => _p.Clips.Count != n, () => { PracticeEdit(); Light(null); n = _p.Clips.Count; if (Eng is { } g && _p.Length > 4) { double t = _p.Length / 2; g.Seek(t); Line.SetPosition(t, true); } if (ShowActivated) { Activate(); Refocus(); } }),
             new("Editing", "Import music and sounds", "Import opens a normal Windows file window, so you can get to any folder or drive. Music and sounds land at the orange line, and videos go after your last clip. Rest the mouse on it for sounds you used before.", () => Where(_tb["Import"]), null, null, PracticeEdit),
             new("Editing", "Record your voice", "Click the microphone, or press R, and talk. It works with or without a video. It starts at the orange line and turns red while it records. Click it again to stop, and your voice is on the timeline like any other sound. Right-click it to choose the microphone.", () => Where(_tb["Mic"]), null, null, PracticeEdit),
-            new("Editing", "Crop, transitions and effects", "Click one and everything shows live as you change it.", () => Where(EditTools), null, null, PracticeEdit)
+            new("Editing", "Crop, transitions and effects", "Click one and everything shows live as you change it. Crops and effects can also change over time: keyframes make a crop glide or an effect build up. Animate switches them on for an effect.", () => Where(EditTools), null, null, PracticeEdit)
         ];
     }
     List<Step> StepsRender() =>

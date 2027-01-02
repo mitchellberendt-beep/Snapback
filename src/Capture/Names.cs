@@ -39,7 +39,7 @@ public sealed class Quality
     public string Preset { get; set; } = "High"; public int Height { get; set; } public int Fps { get; set; } = 60; public string Codec { get; set; } = "hevc"; public int Level { get; set; } = 18; public int MaxMbps { get; set; } = 150;
     public static readonly (string name, int level, string speed, int max, string about)[] Presets = [("Performance", 26, "p3", 60, "smallest files"), ("Balanced", 22, "p4", 100, "looks very good"), ("High", 18, "p4", 150, "very hard to tell from the game"), ("Near-lossless", 14, "p5", 250, "for heavy editing")];
     public string Speed => Presets.FirstOrDefault(p => p.name == Preset).speed ?? "p4";
-    /// <summary>Megabytes a minute for busy gameplay, from measured Rematch footage at 1440p60: 21, 34, 57 and 90 Mbit/s at levels 26, 22, 18 and 14.</summary>
+    /// <summary>Megabytes a minute for busy gameplay, from measured gameplay at 1440p60: 21, 34, 57 and 90 Mbit/s at levels 26, 22, 18 and 14.</summary>
     public double MbPerMinute(int w, int h)
     {
         double[] x = [14, 18, 22, 26], y = [90, 57, 34, 21]; double l = Level, m; if (l <= 14) m = 90 * Math.Pow(1.14, 14 - l); else if (l >= 26) m = 21 * Math.Pow(0.88, l - 26); else { int i = (int)((l - 14) / 4); m = y[i] * Math.Pow(y[i + 1] / y[i], (l - x[i]) / 4); }

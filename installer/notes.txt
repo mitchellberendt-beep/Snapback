@@ -1,4 +1,9 @@
-The Edit tab works without a video: import sounds or record your voice, then play, cut and render them
-Render as WAV as well as MP3
-A new Render section, with Custom render for your own shape, size, quality and file type
-Known problem: Snapback may rarely close while you quickly record and undo. Carry on with your last edit brings your edit back
+New Capture tab: save the last few minutes of your game with instant replay, or record until you stop. Pick your screen, one game window, or a webcam or capture card
+New Audio Mixer: each app gets its own sound track, with a slider and a level meter
+Trim: cut a clip right under the player. Save it as a new clip, or replace the original, which goes to the Recycle Bin
+Recently captured: the clips Snapback recorded, newest first
+Colors: 11 themes, or your own background and accent colors, and a fresh look
+Edit shows only the sound tracks your clips really have, and matches them by name when you add more clips
+Snapback asks once if instant replay should turn on each time it starts. It stays off unless you say yes
+Shutting down your PC is only held up while a recording is being finished
+Updating keeps your settings. A settings file that can't be read is kept instead of being replaced

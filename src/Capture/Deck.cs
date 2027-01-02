@@ -10,14 +10,15 @@ public sealed class Voice { public string Key { get; set; } = ""; public string 
 public sealed class Setup
 {
     public bool Replay { get; set; } /// <summary>The question about replay was answered.</summary>
-    public bool Asked { get; set; } public bool Used { get; set; } public bool Taught { get; set; }
+    public bool Asked { get; set; } /// <summary>Turn replay on each time Snapback starts. Null until that was asked.</summary>
+    public bool? AtStart { get; set; } public bool Used { get; set; } public bool Taught { get; set; }
     public int[] Secs { get; set; } = [30, 60, 180]; /// <summary>Shortcuts for the three lengths and for recording.</summary>
     public string[] Keys { get; set; } = ["", "", "", ""]; /// <summary>2 since sound has to be added before it is recorded.</summary>
     public int Made { get; set; }
     public Quality Quality { get; set; } = new(); public bool Tell { get; set; } = true; public bool Tray { get; set; } = true; public bool TrayTold { get; set; }
     public List<Scene> Scenes { get; set; } = [Scene.Fresh("My scene")]; public int At { get; set; } public List<Voice> Voices { get; set; } = []; public Parts? Unfinished { get; set; }
     static string File_ => Path.Combine(Store.Dir, "capture.json"); static readonly Lock L = new();
-    public static Setup Load() { Setup? s = null; try { if (File.Exists(File_)) s = JsonSerializer.Deserialize<Setup>(File.ReadAllText(File_)); } catch (Exception e) { Store.Log("capture settings: " + e.Message); try { File.Copy(File_, File_ + ".damaged", true); } catch { } } s ??= new() { Made = 2 }; if (s.Made < 2) s.Older(); if (s.Scenes.Count == 0) s.Scenes.Add(Scene.Fresh("My scene")); s.At = Math.Clamp(s.At, 0, s.Scenes.Count - 1); if (s.Secs.Length != 3) s.Secs = [30, 60, 180]; if (s.Keys.Length != 4) s.Keys = new Setup().Keys; return s; }
+    public static Setup Load() { Setup? s = null; try { if (File.Exists(File_)) s = JsonSerializer.Deserialize<Setup>(File.ReadAllText(File_)); } catch (Exception e) { Store.Log("capture settings: " + e.Message); try { File.Copy(File_, $"{File_}.{DateTime.Now:yyyy-MM-dd HH.mm.ss}.damaged", true); } catch { } } s ??= new() { Made = 2 }; if (s.Made < 2) s.Older(); if (s.Scenes.Count == 0) s.Scenes.Add(Scene.Fresh("My scene")); s.At = Math.Clamp(s.At, 0, s.Scenes.Count - 1); if (s.Secs.Length != 3) s.Secs = [30, 60, 180]; if (s.Keys.Length != 4) s.Keys = new Setup().Keys; return s; }
     /// <summary>A setup from before sound had to be added keeps recording what it did: everything confirmed, the microphone and the devices.</summary>
     void Older() { Made = 2; if (!Voices.Exists(v => v.Key == "mic:")) Voices.Add(new() { Key = "mic:", Name = "Microphone", Track = "mic", Sure = true }); foreach (var v in Voices) { if (v.Key.Contains(':')) v.Sure = true; if (v.Key == "mic:" && v.Track == "") v.Track = "mic"; } foreach (var s in Scenes) { foreach (var v in Voices.Where(v => v.Sure && v.Track != "")) s.In.Add(v.Key); foreach (var l in s.Pics.Where(p => p.Kind == "camera" && p.Sound != "")) { var k = "dev:" + l.Device; if (!s.In.Contains(k)) s.In.Add(k); if (!Voices.Exists(v => v.Key == k)) Voices.Add(new() { Key = k, Name = l.Name, Track = "game", Sure = true }); } } }
     /// <summary>Scenes, sound and shortcuts go back to how they were before the first use.</summary>
@@ -52,7 +53,7 @@ public sealed class Deck : IDisposable
     bool _watched; /// <summary>Somebody is looking at the Capture tab, so show the picture and the levels.</summary>
     public bool Watched { get => _watched; set { if (_watched == value) return; _watched = value; _nudge.Set(); _ = Turn(); } }
 
-    public Deck(Func<(string, string)> mic, Func<string, string> folder) { _mic = mic; _folder = folder; _rules = new(); I = this; var t = new Thread(Ears) { IsBackground = true, Name = "Mixer" }; t.SetApartmentState(ApartmentState.MTA); t.Start(); _ = Task.Run(Begin); }
+    public Deck(Func<(string, string)> mic, Func<string, string> folder) { _mic = mic; _folder = folder; _rules = new(); I = this; if (S.AtStart is { } on) { S.Replay = on && Scene.Any; Waiting = on && !Scene.Any; } var t = new Thread(Ears) { IsBackground = true, Name = "Mixer" }; t.SetApartmentState(ApartmentState.MTA); t.Start(); _ = Task.Run(Begin); }
     async Task Begin() { if (S.Unfinished is { } p) { try { if (await Engine.Recover(p).ConfigureAwait(false) is { } f) { Saved?.Invoke(f, p.Tracks, "", true); Said?.Invoke("A recording that was cut off last time was saved: " + Path.GetFileName(f), false); } } catch (Exception e) { Store.Log("recover: " + e.Message); Said?.Invoke("A recording that was cut off last time couldn't be repaired. What is left of it is still in " + p.Folder, true); } S.Unfinished = null; S.Save(); } await Turn().ConfigureAwait(false); while (!_end) { await Task.Delay(1000).ConfigureAwait(false); await Check().ConfigureAwait(false); } }
     void Tell() => Changed?.Invoke();
 
@@ -82,7 +83,7 @@ public sealed class Deck : IDisposable
     {
         await _gate.WaitAsync().ConfigureAwait(false); try
         {
-            if (_end) return; Cams.Keep(_watched || S.Replay || _rec ? Scene.Pics : []); bool want = (S.Replay || _rec) && Scene.Any; if (!want) { Drop(); Problem = S.Replay && !Scene.Any ? Nothing : ""; } else if (_e is null || !_rec && _key != KeyNow())
+            if (_end) return; Cams.Keep(_watched || S.Replay || _rec ? Scene.Pics : []); bool want = (S.Replay && !Ending || _rec) && Scene.Any; if (!want) { Drop(); Problem = S.Replay && !Scene.Any ? Nothing : ""; } else if (_e is null || !_rec && _key != KeyNow())
             {
                 Drop(); Starting = true; Tell(); try
                 {
@@ -104,13 +105,17 @@ public sealed class Deck : IDisposable
     /// <summary>The scene or a layer was changed. Places and names take effect at once. A different monitor, size or set of tracks starts replay over.</summary>
     public void Update(bool save = true)
     {
-        if (save) S.Save(); _e?.Board.Arrange(Scene.Pics); if (_look is { } l) { if (_lookKey != KeyNow()) { l.Stop(); _look = null; } else l.Arrange(Scene.Pics); } _nudge.Set(); int my = ++_turn; _ = Task.Run(async () => { await Task.Delay(400).ConfigureAwait(false); if (my == _turn) await Turn().ConfigureAwait(false); });
+        if (Waiting && Scene.Any && !_rec) SetReplay(true); if (save) S.Save(); _e?.Board.Arrange(Scene.Pics); if (_look is { } l) { if (_lookKey != KeyNow()) { l.Stop(); _look = null; } else l.Arrange(Scene.Pics); } _nudge.Set(); int my = ++_turn; _ = Task.Run(async () => { await Task.Delay(400).ConfigureAwait(false); if (my == _turn) await Turn().ConfigureAwait(false); });
     }
     int _turn;
     /// <summary>During a recording the tracks and the size are fixed, so only scenes with the same ones can be switched to.</summary>
     public bool CanSwitch(Scene s) => !_rec || _e is null || s.Sounds.Select(t => t.Id).SequenceEqual(_t) && (s.Display is null) == (Scene.Display is null) && (s.Display is not { } d || d.Mode == Scene.Display!.Mode && d.Monitor == Scene.Display.Monitor && d.Exe == Scene.Display.Exe);
     public void Switch(int i) { if (i == S.At || i < 0 || i >= S.Scenes.Count) return; if (!CanSwitch(S.Scenes[i])) { Said?.Invoke("That scene has other tracks or another screen, so it can't be used in the middle of a recording.", true); return; } S.At = i; Update(); Tell(); }
-    public void SetReplay(bool on) { if (_rec) { Said?.Invoke("Instant replay can't be changed while recording.", true); return; } if (on && !Scene.Any) { Said?.Invoke(Nothing, true); Tell(); return; } S.Replay = on; S.Asked = S.Used = true; _bad = 0; _again = default; S.Save(); Tell(); _ = Task.Run(Turn); }
+    /// <summary>Replay was wanted from the start, but there is nothing to record yet. It comes on with the first thing that is added.</summary>
+    public bool Waiting { get; private set; } /// <summary>The PC is shutting down, so replay doesn't come back after a recording.</summary>
+    public bool Ending;
+    public void Start(bool on) { S.AtStart = on; S.Save(); if (!on || S.Replay) return; if (Scene.Any) SetReplay(true); else Waiting = true; }
+    public void SetReplay(bool on) { if (_rec) { Said?.Invoke("Instant replay can't be changed while recording.", true); return; } if (on && !Scene.Any) { Said?.Invoke(Nothing, true); Tell(); return; } Waiting = false; S.Replay = on; S.Asked = S.Used = true; _bad = 0; _again = default; S.Save(); Tell(); _ = Task.Run(Turn); }
 
     string Name(string what) { var n = $"{(Game == "" ? what : Game)} {DateTime.Now:yyyy-MM-dd HH.mm.ss}"; foreach (var c in Path.GetInvalidFileNameChars()) n = n.Replace(c, ' '); return n.Trim(); }
     public async Task Save(int which)

@@ -26,7 +26,7 @@ public partial class App : Application
             if (Trial.On && Older() is { } old) { MessageBox.Show($"An older copy of this trial is still running{(old ? "" : ", maybe only by the clock")}. Right-click its icon by the clock, choose Quit, then start this one again.", Trial.Title); Shutdown(); return; }
             try { using var c = new NamedPipeClientStream(".", Name, PipeDirection.Out); c.Connect(1500); using var w = new StreamWriter(c); w.WriteLine(e.Args.Length > 0 ? Path.GetFullPath(e.Args[0]) : ""); w.Flush(); Watch.Why("already open, handed over to that window"); Shutdown(); return; } catch { }
         }
-        var win = new MainWindow(e.Args.FirstOrDefault(File.Exists) is { } f ? Path.GetFullPath(f) : null); MainWindow = win; Watch.Listen(win); win.Show();
+        var win = new MainWindow(e.Args.FirstOrDefault(File.Exists) is { } f ? Path.GetFullPath(f) : null); MainWindow = win; Watch.Listen(win); SessionEnding += (_, x) => x.Cancel = !win.EndSession(); win.Show();
         _ = Task.Run(async () =>
         {
             while (true)
@@ -44,5 +44,5 @@ public partial class App : Application
     {
         foreach (var p in System.Diagnostics.Process.GetProcessesByName("Snapback")) try { if (p.Id != Environment.ProcessId && p.MainModule?.FileName is { } f && f.StartsWith(Trial.Root, StringComparison.OrdinalIgnoreCase) && !f.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return p.MainWindowHandle != 0; } catch { } return null;
     }
-    protected override void OnExit(ExitEventArgs e) { Watch.Why("normal exit"); FF.KillAll(); _mx?.Dispose(); if (MainWindow is not null || Updates.State == Updates.S.Ready) Updates.Finish(); base.OnExit(e); }
+    protected override void OnExit(ExitEventArgs e) { Watch.Why("normal exit"); FF.KillAll(); _mx?.Dispose(); if (MainWindow is MainWindow { Ending: true }) { } else if (MainWindow is not null || Updates.State == Updates.S.Ready) Updates.Finish(); base.OnExit(e); }
 }

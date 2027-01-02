@@ -72,7 +72,7 @@ public partial class MainWindow
     {
         var rec = _p.Clips.Find(c => !c.Gap)?.Path is { } f && System.IO.File.Exists(f) ? Library.I.Get(f) : null; bool off = S.WaveMode == "off";
         var l = new List<object> { Ui.Item("\uE9D9", "Show waveforms", "L, L", ToggleWaves, true, !off), new Separator(), Ui.Item("\uE8D6", "Only the first track", null, () => SetWaves("first"), true, S.WaveMode == "first"), Ui.Item("\uE8A9", "All tracks", null, () => SetWaves("all"), true, S.WaveMode == "all"), new Separator() };
-        for (int k = 0; k < Math.Max(1, Line.Lanes); k++) { int i = k; l.Add(Games.Pick(LabelFor(rec, i), Ui.TrackColor[i], () => Line.Wave(i), () => { var now = Enumerable.Range(0, 8).Where(n => Line.Wave(n)).ToList(); if (!now.Remove(i)) now.Add(i); S.WavePick = now; SetWaves(now.Count == 0 ? "off" : "pick"); })); }
+        for (int k = 0; k < Line.Lanes; k++) { if (!Line.HasRow(k)) continue; int i = k; l.Add(Games.Pick(RowName(i), Ui.TrackColor[i], () => Line.Wave(i), () => { var now = Enumerable.Range(0, 8).Where(n => Line.Wave(n)).ToList(); if (!now.Remove(i)) now.Add(i); S.WavePick = now; SetWaves(now.Count == 0 ? "off" : "pick"); })); }
         return l;
     }
 }

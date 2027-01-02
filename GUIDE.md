@@ -109,6 +109,7 @@ To begin again with an empty scene, use **Start capture setup over** in Settings
 
 **Instant replay**
 - Turn on **Instant replay** at the bottom left of the **Capture** tab, or click **Turn on** above the lengths. Snapback then keeps the last few minutes in memory, also when its window is closed. What you don't save is deleted.
+- Snapback asks once if replay should turn on each time it starts. Change that in **Settings**, under **Capture**.
 - Click **Save now**, or press the shortcut you set, to save the last 30 seconds, 1 minute or 3 minutes. Click a length or a shortcut to change it. Keys that turn yellow are used by another program, so pick others.
 - With your whole screen added, messages and anything else on it can end up in a clip. Your microphone is only recorded if you add it.
 
@@ -119,6 +120,7 @@ To begin again with an empty scene, use **Start capture setup over** in Settings
 **While Snapback is closed**
 - With replay or a recording on, closing the window keeps Snapback running by the clock. A **red dot** on its icon means it is recording. A **blue arrow** means replay is on.
 - Right-click that icon to save, stop or quit.
+- Replay never holds up shutting down your PC. If a recording is running, Windows waits a moment while Snapback finishes the file.
 
 **What is recorded**
 - **Display** is your whole screen or a game window. Click it to pick another monitor or only the game's window, and to show or hide the mouse pointer.
@@ -193,7 +195,7 @@ Everything here shows live while you drag, and the render looks the same as the 
 **Crop (C)**
 - **Whole video** lies over the entire timeline, across every cut. **One clip** only affects that clip. The small crop button at a clip's top right corner opens it for that clip.
 - Drag the box: corners resize, inside moves, just outside a corner turns it. Hold **Ctrl** to change its shape, **Alt** to resize from the middle. The mouse wheel zooms.
-- Scrub to a moment and move the box. A key is made there, and the crop glides from key to key.
+- **Move the crop over time:** scrub to a moment and move the box. A keyframe is made there, and the crop glides from one to the next.
 - On the keyframe strip, the mouse wheel zooms in to single frames. Drag a key to move it, right-click it to choose how it moves, **Delete** removes it. **A** adds a key.
 
 **Transitions (X)**
@@ -206,7 +208,7 @@ Everything here shows live while you drag, and the render looks the same as the 
 - Choose **This clip** or **Whole video**, then click an effect. Stack as many as you like. The eye switches one off for a moment.
 - Each whole-video effect has its own row above the clips. Click a row to open just that effect.
 - The small **fx** and crop buttons at a clip's top right corner open a window for that clip, with its picture before and after.
-- **Animate** makes an effect change over time. Move the red line, change a slider, and a key is made there.
+- **Change an effect over time:** click **Animate**, move the red line and change a slider. A keyframe is made there, so an effect can build up or fade away.
 - **FX** and **Crops**, top left of the timeline, switch all of them off, in renders too. **All on** brings everything back.
 - **Toggle view**, by the zoom buttons, shows the picture before and after. While a crop or effects view is open it says **Back to normal view**.
 - Lossless export needs an edit without crops, transitions or effects.

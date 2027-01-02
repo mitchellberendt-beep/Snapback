@@ -157,7 +157,7 @@ public static class Exporter
                 g.Append($",format=yuv420p[v{i}];"); cat.Append($"[v{i}]");
             }
             if (!audio) continue;
-            var tr = c.Freeze > 0 ? [] : p.TracksFor(c.Tracks);
+            var tr = c.Freeze > 0 ? [] : p.TracksFor(c);
             if (tr.Count == 0) g.Append($"anullsrc=r=48000:cl=stereo,atrim=duration={N(len)}[a{i}];");
             else
             {

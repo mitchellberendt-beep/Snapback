@@ -33,8 +33,28 @@ public partial class MainWindow
     }
     void EndCapture() { _tray?.Remove(); _deck?.Dispose(); }
     bool _askedNow;
-    /// <summary>Asked once: at the end of the first setup, or after the update that brought capture.</summary>
-    void MaybeAskReplay() { if (_askedNow || _deck is not { S.Asked: false } d || S.TourDue || _tour is not null || !IsVisible || Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1") return; _askedNow = true; if (d.Scene.Any) Page.Ask(this, d, _short!); else { d.S.Asked = true; d.S.Save(); if (!Off("capture") && Ui.Confirm(this, "Capture", "Snapback can record your games and save the last few minutes. Nothing is set up or recorded until you do it. Want to set it up now? It takes about a minute.", "Set up Capture")) OpenCapture(); } }
+    /// <summary>Asked once: at the end of the first tour, or after the update that brought capture.</summary>
+    void MaybeAskReplay()
+    {
+        if (_askedNow || _deck is not { S.AtStart: null } d || Off("capture") || S.TourDue || _tour is not null || !IsVisible || Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1") return; _askedNow = true;
+        bool yes = Page.AskStart(this, d, _short!); if (_leaving) return; d.Start(yes); _short!.Apply(); if (yes && !d.Scene.Any) { OpenCapture(); Say("Pick what to record, then replay turns on."); }
+    }
+    // ---- the PC is shutting down
+    bool _ending, _blocks; public bool Ending => _ending;
+    [System.Runtime.InteropServices.DllImport("user32", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool ShutdownBlockReasonCreate(nint h, string why); [System.Runtime.InteropServices.DllImport("user32")] static extern bool ShutdownBlockReasonDestroy(nint h);
+    /// <summary>
+    /// Windows asks whether it can shut down. Replay never holds it up. A recording, or a clip being saved, is finished first, and then Snapback closes by itself.
+    /// </summary>
+    public bool EndSession()
+    {
+        if (_ending) return true; bool rec = _deck is { Recording: true }; if (_blocks || rec || _deck is { Saving: true } || _trimBusy) { if (!_blocks) { _blocks = true; if (_deck is { } d) d.Ending = true; var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; bool ok = ShutdownBlockReasonCreate(h, rec ? "Snapback is finishing your recording so it isn't damaged. This takes a moment." : "Snapback is finishing a clip. This takes a moment."); Log.Write($"shutdown waits for a {(rec ? "recording" : "clip")}, reason shown: {ok}"); _ = FinishFirst(h); } return false; }
+        _ending = _leaving = true; Log.Write("nothing is being recorded, so the shutdown goes on"); try { if (_deck is { } d) d.Ending = true; StopRecording(); SaveProject(); S.Save(); Library.I.Flush(); } catch (Exception e) { Log.Write("shutdown: " + e.Message); } return true;
+    }
+    async Task FinishFirst(nint h)
+    {
+        try { if (_deck is { } d) await Task.Run(async () => { for (int i = 0; i < 1200 && (d.Recording || d.Saving); i++) { await d.Finish(); await Task.Delay(50); } }); for (int i = 0; i < 1200 && _trimBusy; i++) await Task.Delay(50); } catch (Exception e) { Log.Write("shutdown: " + e.Message); }
+        _ending = _leaving = true; Log.Write("finished, so the shutdown can go on"); Close(); ShutdownBlockReasonDestroy(h);
+    }
 
     public void OpenCapture() { if (Off("capture")) { Say("The Capture tab is hidden. Bring it back in the File menu, under Tabs."); return; } GoCapture(); }
     /// <summary>Ask for the first shortcut that isn't set, or show the tab when all are.</summary>
@@ -53,7 +73,7 @@ public partial class MainWindow
         new("Capture", "The top layer is in front", "Drag a layer up to put it in front. A capture card or webcam that is completely covered or hidden goes silent, and comes back when you can see it. Right-click anything to rename or recolor it.", () => Where(_cap!.LayerPart), null, null, GoCapture),
         new("Capture", "Set the levels", "The slider makes an app louder or quieter in the recording only. You still hear it as before. Green is fine, yellow is loud, and red is nearly too loud.", () => Where(_cap!.MixPart), null, null, GoCapture),
         new("Capture", "Choose your shortcuts", "None are set to begin with. Click Set shortcut and press the keys you like, and you can save from inside a game. A yellow one still needs keys. The buttons always work.", () => Where(_cap!.SavePart), null, null, GoCapture),
-        new("Capture", "Save what just happened", "Turn on instant replay here. Then a shortcut saves the last moments, in any of the three lengths above. Or press Start recording to record everything until you stop. Your clips show up under Recently captured in View.", () => Where(_cap!.BarPart), null, null, () => { GoCapture(); _deck!.S.Taught = true; _deck.S.Save(); })
+        new("Capture", "Save what just happened", "Turn on instant replay here, or in Settings for each time Snapback starts. Then a shortcut saves the last moments, in any of the three lengths above. Or press Start recording to record everything until you stop. Your clips show up under Recently captured in View.", () => Where(_cap!.BarPart), null, null, () => { GoCapture(); _deck!.S.Taught = true; _deck.S.Save(); })
     ];
     /// <summary>Checks of the capture side. Only made-up pictures, programs and sounds are used for these.</summary>
     async Task TestCap(string[] a, Action<string> W)
@@ -61,7 +81,7 @@ public partial class MainWindow
         var d = _deck!; string N(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); double P(string s) => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture); Row R(string k) => d.Rows.First(r => r.Key.Equals(k, StringComparison.OrdinalIgnoreCase)); Capture.Layer L(string n) => d.Scene.Pics.First(l => l.Name == n);
         switch (a[1])
         {
-            case "state": W($"replay={d.Replay} want={d.S.Replay} rec={d.Recording} run={d.Running} held={N(d.Held)} recsecs={N(d.RecSecs)} size={d.Size} game={d.Game} problem={d.Problem} tray={_tray!.State} say={Status.Text}"); foreach (var r in d.Rows) W($"  row {r.Key} | {r.Name} | {r.Kind} | track={r.Track} hint={r.Hint} on={r.On} hush={r.Hush} gain={r.Gain} mute={r.Mute} level={N(20 * Math.Log10(Math.Max(1e-4, r.Level)))} clip={r.Clip > 0} {r.Problem} {r.Why}"); foreach (var l in d.Scene.Pics) W($"  layer {l.Name} {l.Kind} {N(l.X)},{N(l.Y)} {N(l.W)}x{N(l.H)} show={l.Show} live={Cams.Get(l)?.Live} {Cams.Get(l)?.W}x{Cams.Get(l)?.H} {Cams.Get(l)?.Problem}"); W("  tracks " + string.Join(", ", d.Scene.Sounds.Select(t => t.Name))); break;
+            case "atstart": d.Start(a[2] == "1"); break; case "askstart": _ = Dispatcher.BeginInvoke(() => Page.AskStart(this, d, _short!)); break; case "state": W($"replay={d.Replay} want={d.S.Replay} atstart={d.S.AtStart} waiting={d.Waiting} rec={d.Recording} run={d.Running} held={N(d.Held)} recsecs={N(d.RecSecs)} size={d.Size} game={d.Game} problem={d.Problem} tray={_tray!.State} say={Status.Text}"); foreach (var r in d.Rows) W($"  row {r.Key} | {r.Name} | {r.Kind} | track={r.Track} hint={r.Hint} on={r.On} hush={r.Hush} gain={r.Gain} mute={r.Mute} level={N(20 * Math.Log10(Math.Max(1e-4, r.Level)))} clip={r.Clip > 0} {r.Problem} {r.Why}"); foreach (var l in d.Scene.Pics) W($"  layer {l.Name} {l.Kind} {N(l.X)},{N(l.Y)} {N(l.W)}x{N(l.H)} show={l.Show} live={Cams.Get(l)?.Live} {Cams.Get(l)?.W}x{Cams.Get(l)?.H} {Cams.Get(l)?.Problem}"); W("  tracks " + string.Join(", ", d.Scene.Sounds.Select(t => t.Name))); break;
             case "replay": d.SetReplay(a[2] == "1"); break; case "save": await d.Save(int.Parse(a[2])); W("saved " + Status.Text); break; case "rec": await d.Record(); break; case "secs": _cap!.SetLength(int.Parse(a[2]), int.Parse(a[3])); break; case "key": _short!.Do(int.Parse(a[2])); break; case "judge": W($"{a[2]}: {_short!.Judge(int.Parse(a[3]), a[2])}"); break;
             case "gain": d.SetGain(R(a[2]), P(a[3])); break; case "mute": d.SetMute(R(a[2]), a[3] == "1"); break; case "send": d.Send(R(a[2]), d.Scene.Sounds.Find(t => t.Name == a[3])?.Id ?? a[3]); break; case "agree": d.Agree(R(a[2])); break; case "track": d.AddTrack("", a[2], "#F27BB5"); break; case "combine": _cap!.Combine(d.Scene.Sounds.First(t => t.Name == a[2]), d.Scene.Sounds.First(t => t.Name == a[3])); break; case "layer": _cap!.Shift(d.Scene.Pics, int.Parse(a[2]), int.Parse(a[3])); d.Update(); _cap.All(); break; case "order": _cap!.Shift(d.Scene.Sounds, int.Parse(a[2]), int.Parse(a[3])); d.Update(); break;
             case "screen": _cap!.AddScreen(a[2], ""); break; case "pick": _cap!.Start(a[2]); break; case "setkey": d.S.Keys[int.Parse(a[2])] = a[3]; d.S.Save(); _short!.Apply(); _cap!.All(); break; case "files": _files.ShowTab(int.Parse(a[2])); break; case "addcam": _cap!.AddCam(Cam.Devices()[int.Parse(a[2])]); break; case "place": { var l = L(a[2]); (l.X, l.Y, l.W, l.H) = (P(a[3]), P(a[4]), P(a[5]), P(a[6])); if (a.Length > 7) l.Fill = a[7] == "fill"; d.Update(); break; } case "show": L(a[2]).Show = a[3] == "1"; d.Update(); break; case "device": L(a[2]).Device = a[3]; d.Update(); break; case "window": d.Scene.Display!.Mode = a[2] == "" ? "screen" : "window"; d.Scene.Display.Exe = a[2]; d.Update(); break; case "pointer": d.Scene.Display!.Pointer = a[2] == "1"; d.Update(); break;

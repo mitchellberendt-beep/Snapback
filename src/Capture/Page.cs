@@ -231,7 +231,7 @@ public sealed class Page : Grid
     bool Silent => Sc.Any && !_d.Rows.Any(r => r.Heard);
     void Words()
     {
-        bool rec = _d.Recording; string a = rec ? _d.S.Replay ? "It comes back on when the recording ends" : "" : _d.Replay ? _d.Problem != "" ? _d.Problem : Silent ? "No sound added yet" : _d.Running ? _d.Held >= _d.Longest - 1 ? $"The last {Span(_d.Longest)} are ready to save" : $"{Ui.Time(_d.Held)} ready to save so far" : "Starting…" : !Sc.Any ? Deck.Nothing : Silent ? "No sound added yet" : ""; if (_stateSub.Text != a) _stateSub.Text = a; _stateSub.Foreground = Silent || !Sc.Any ? Ui.B("#F7CE6E") : Ui.R("Dim"); _stateSub.Visibility = a == "" ? Visibility.Collapsed : Visibility.Visible; string b = rec ? "Recording  " + Ui.Time(_d.RecSecs) : "No recording running"; if (_rightSub.Text != b) { _rightSub.Text = b; _rightSub.Foreground = rec ? Ui.Fix("#F05B4F") : Ui.R("Dim"); }
+        bool rec = _d.Recording; string a = rec ? _d.S.Replay ? "It comes back on when the recording ends" : "" : _d.Replay ? _d.Problem != "" ? _d.Problem : Silent ? "No sound added yet" : _d.Running ? _d.Held >= _d.Longest - 1 ? $"The last {Span(_d.Longest)} are ready to save" : $"{Ui.Time(_d.Held)} ready to save so far" : "Starting…" : !Sc.Any ? _d.Waiting ? "It turns on when you add something to record" : Deck.Nothing : Silent ? "No sound added yet" : ""; if (_stateSub.Text != a) _stateSub.Text = a; _stateSub.Foreground = Silent || !Sc.Any ? Ui.B("#F7CE6E") : Ui.R("Dim"); _stateSub.Visibility = a == "" ? Visibility.Collapsed : Visibility.Visible; string b = rec ? "Recording  " + Ui.Time(_d.RecSecs) : "No recording running"; if (_rightSub.Text != b) { _rightSub.Text = b; _rightSub.Foreground = rec ? Ui.Fix("#F05B4F") : Ui.R("Dim"); }
         string p = !Pic.Has ? _d.Problem != "" ? _d.Problem : "Starting the picture…" : _d.Problem.StartsWith("Waiting") ? _d.Problem : ""; Pic.Text = p;
     }
     int _n; void Tick()
@@ -240,6 +240,13 @@ public sealed class Page : Grid
     }
     /// <summary>Asked before replay runs for the first time.</summary>
     public void Question() => Ask(_w, _d, _keys);
+    /// <summary>Asked once, after the first tour or the update that brought capture. True when it was a yes.</summary>
+    public static bool AskStart(Window owner, Deck d, Shortcuts k)
+    {
+        var w = Ui.Dialog(owner, "Instant replay", 500); var s = new StackPanel { Margin = new(20) }; var h = Ui.Text("Turn on instant replay each time Snapback starts?", false, 17); h.FontWeight = FontWeights.SemiBold; s.Children.Add(h); bool yes = false;
+        var t = Ui.Text("Instant replay records in the background and keeps the last few minutes, so you can save something great after it happened. It is kept only in this PC's memory and deleted unless you save it. Nothing is sent anywhere.\n\n" + (d.Scene.Any ? "It records the picture and sounds you added in the Capture tab. If you added your whole screen, messages and passwords on it are recorded too." : "If you say yes, you pick what to record next. Nothing is recorded before that.") + "\n\nYou can change this at any time in Settings.", true); t.Margin = new(0, 10, 0, 18); s.Children.Add(t);
+        var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right }; r.Children.Add(Ui.Btn("Yes, turn it on", () => { yes = true; w.Close(); })); var no = Ui.Btn("No, keep it off", () => w.Close()); no.IsDefault = true; r.Children.Add(no); s.Children.Add(r); w.Content = s; w.ShowDialog(); return yes;
+    }
     public static void Ask(Window owner, Deck d, Shortcuts k)
     {
         var w = Ui.Dialog(owner, "Instant replay", 480); var s = new StackPanel { Margin = new(20) }; var h = Ui.Text("Keep the last few minutes ready to save?", false, 17); h.FontWeight = FontWeights.SemiBold; s.Children.Add(h); var t = Ui.Text($"With instant replay on, Snapback records the picture and sounds you added in the background, also when its window is closed. When something good happens, {(d.S.Keys[1] != "" ? "press " + Shortcuts.Shown(d.S.Keys[1]) : "click Save now, or press a shortcut you set,")} to save the last {Span(d.S.Secs[1])}.\n\nIt is kept only in this PC's memory and deleted unless you save it. Nothing is sent anywhere. If you added your whole screen, messages and passwords on it are recorded too.\n\nYou can change this at any time in the Capture tab.", true); t.Margin = new(0, 10, 0, 18); s.Children.Add(t);

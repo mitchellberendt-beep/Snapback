@@ -38,6 +38,11 @@ public sealed class Clip
     public double SrcDuration { get; set; }
     public double Fps { get; set; } = 60;
     public int Tracks { get; set; }
+    /// <summary>The timeline row of each sound track. Left out when every track is in the row with its own number, as in all edits before 1.6.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<int>? Rows { get; set; }
+    public int RowOf(int track) => Rows is { } r && track < r.Count ? r[track] : track;
+    /// <summary>The sound track that is in a row, or -1.</summary>
+    public int TrackIn(int row) { for (int i = 0; i < Tracks; i++) if (RowOf(i) == row) return i; return -1; }
     public int W { get; set; }
     public int H { get; set; }
 
@@ -145,17 +150,43 @@ public sealed class Project
     public Project Framed(bool tall) { if (!tall) return this; var s = Settings.Current; (Vertical, VFill, VBlur, VY, VBlurAmount) = (true, s.ViewFill, s.ViewBlur, s.ViewVY, s.ViewBlurAmount); foreach (var c in Clips) c.Pan = s.ViewPan; return this; }
     public Project Copy() => Json.Parse<Project>(Json.Str(this))!;
 
-    /// <summary>Audible tracks for a clip that has <paramref name="available"/> of them.</summary>
-    public List<(int index, double volume)> TracksFor(int available) =>
-        Enumerable.Range(0, Math.Min(available, TrackOn.Count)).Where(i => TrackOn[i]).Select(i => (i, i < TrackVol.Count ? TrackVol[i] : 1)).ToList();
+    /// <summary>The sound tracks of a clip that can be heard.</summary>
+    public List<(int index, double volume)> TracksFor(Clip c) =>
+        Enumerable.Range(0, c.Tracks).Select(i => (i, row: c.RowOf(i))).Where(x => x.row < TrackOn.Count && TrackOn[x.row]).Select(x => (x.i, x.row < TrackVol.Count ? TrackVol[x.row] : 1)).ToList();
+    public const int MostRows = 8;
+    /// <summary>Rows that at least one clip has sound for. Only these are shown.</summary>
+    public bool[] RowsUsed() { var b = new bool[MostRows]; foreach (var c in Clips) if (!c.Gap) for (int i = 0; i < c.Tracks; i++) if (c.RowOf(i) is >= 0 and < MostRows and var r) b[r] = true; return b; }
+    static bool Plain0(string n) => n.Equals("Full Mix", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(n, @"^Track \d+$");
+    /// <summary>
+    /// Give a new clip's sound tracks their rows: first the row with the same name, then the one with the same number, unless both have a real name and
+    /// those differ. What is left gets a row of its own.
+    /// </summary>
+    public void Match(Clip c, Func<Clip, int, string> name, IEnumerable<Clip>? also = null)
+    {
+        c.Rows = null; int n = Math.Min(c.Tracks, MostRows); var l = Clips.Concat(also ?? []).Where(o => o != c && !o.Gap && o.Tracks > 0).ToList(); if (n == 0 || l.Count == 0) return;
+        var rows = new Dictionary<int, string>(); foreach (var o in l) for (int i = 0; i < Math.Min(o.Tracks, MostRows); i++) rows.TryAdd(o.RowOf(i), name(o, i));
+        if (l.Find(o => o.Path == c.Path && o.Tracks == c.Tracks) is { } same) c.Rows = same.Rows;
+        else
+        {
+            var to = Enumerable.Repeat(-1, n).ToArray(); var names = Enumerable.Range(0, n).Select(i => name(c, i).Trim()).ToArray();
+            for (int i = 0; i < n; i++) foreach (var (r, x) in rows.OrderBy(x => x.Key != i)) if (!to.Contains(r) && x.Trim().Equals(names[i], StringComparison.OrdinalIgnoreCase)) { to[i] = r; break; }
+            for (int i = 0; i < n; i++) if (to[i] < 0 && !to.Contains(i) && (!rows.TryGetValue(i, out var x) || Plain0(x) || Plain0(names[i]))) to[i] = i;
+            for (int i = 0; i < n; i++) if (to[i] < 0) { var free = Enumerable.Range(0, MostRows).Where(r => !to.Contains(r)).ToList(); to[i] = free.OrderBy(r => rows.ContainsKey(r)).ThenBy(r => r == 0).First(); }
+            if (to.Where((r, i) => r != i).Any()) c.Rows = [.. to, .. Enumerable.Range(n, Math.Max(0, c.Tracks - n))];
+        }
+        // A clip whose sound is all in new rows would be silent, because new rows start switched off.
+        while (TrackOn.Count < MostRows) TrackOn.Add(false); if (TracksFor(c).Count == 0) for (int i = 0; i < n; i++) if (!rows.ContainsKey(c.RowOf(i))) TrackOn[c.RowOf(i)] = true;
+    }
 
     /// <summary>Full Mix already contains gameplay, mic and voice, so those switch it off and vice versa. Brave can play with either.</summary>
-    public static void Toggle(IList<bool> on, int i)
+    public static void Toggle(IList<bool> on, int i, Func<int, bool>? mixed = null)
     {
-        on[i] = !on[i]; if (!on[i]) return;
-        if (i == 0) for (int k = 1; k < Math.Min(4, on.Count); k++) on[k] = false;
-        else if (i < 4) on[0] = false;
+        mixed ??= k => k is > 0 and < 4; on[i] = !on[i]; if (!on[i]) return;
+        if (i == 0) { for (int k = 1; k < on.Count; k++) if (mixed(k)) on[k] = false; }
+        else if (mixed(i)) on[0] = false;
     }
+    /// <summary>The same in Edit, where a clip's second to fourth track can be in any row.</summary>
+    public void Toggle(int row) => Toggle(TrackOn, row, k => Clips.Any(c => !c.Gap && c.TrackIn(k) is > 0 and < 4));
 
     /// <summary>Split the video at a time. Returns the index of the piece that starts there.</summary>
     public int SplitAt(double t)

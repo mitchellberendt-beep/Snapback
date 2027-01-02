@@ -109,7 +109,7 @@ public partial class MainWindow
         foreach (var f in files.OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase))
             try
             {
-                if (Paths.IsVideo(f)) { var c = await Project.NewClip(f); int i = _p.SplitAt(pos); _p.InsertFilling(i, c); pos = _p.StartOf(i) + c.Length; if (first && added == 0 && _p.Name == "Untitled") { _p.Name = Path.GetFileNameWithoutExtension(f); ShowName(); } added++; }
+                if (Paths.IsVideo(f)) { var c = await Project.NewClip(f); _p.Match(c, SoundName); int i = _p.SplitAt(pos); _p.InsertFilling(i, c); pos = _p.StartOf(i) + c.Length; if (first && added == 0 && _p.Name == "Untitled") { _p.Name = Path.GetFileNameWithoutExtension(f); ShowName(); } added++; }
                 else if (Paths.IsAudio(f)) { var a = await Project.NewAudio(f, apos); _p.Audio.Add(a); UsedSound(f); Line.Selected = a; apos = a.End; added++; }
             }
             catch (Exception e) { Say(Path.GetFileName(f) + ": " + e.Message, true); }
@@ -183,7 +183,10 @@ public partial class MainWindow
     void ExportEdit() => Render("custom");
 
     // ------------------------------------------------------------ track headers and clip settings
-    void ToggleLane(int i) { if (i >= _p.TrackOn.Count) return; Project.Toggle(_p.TrackOn, i); Commit(); }
+    static string SoundName(Clip c, int track) => LabelFor(Library.I.Peek(c.Path) ?? (File.Exists(c.Path) ? Library.I.Get(c.Path) : null), track);
+    /// <summary>What a row of sound is called: the name its first clip gives it.</summary>
+    string RowName(int row) => _p.Clips.Find(c => !c.Gap && c.TrackIn(row) >= 0) is { } c ? SoundName(c, c.TrackIn(row)) : LabelFor(null, row);
+    void ToggleLane(int i) { if (i >= _p.TrackOn.Count || !Line.HasRow(i)) return; _p.Toggle(i); Commit(); }
     /// <summary>A name for each thing laid over the whole video, with an eye to switch it off.</summary>
     void OverHeads()
     {
@@ -197,12 +200,12 @@ public partial class MainWindow
     }
     void BuildHeads()
     {
-        Heads.Children.Clear(); Heads.Children.Add(new Border { Height = Timeline.RulerH, Child = Switches() }); OverHeads(); var vd = new DockPanel { Height = Timeline.VideoH }; var vs = new Slider { Style = (Style)FindResource("Thin"), Width = 62, Maximum = 1, Value = _p.VideoOpacity, ToolTip = "Video opacity. Double-click to reset", Margin = new Thickness(0, 0, 8, 0) }; vs.ValueChanged += (_, e) => { _p.VideoOpacity = e.NewValue > 0.97 ? 1 : e.NewValue; Eng?.RefreshLook(); Line.InvalidateVisual(); Soon("evolc", () => { _p.Edited = true; _h.Commit(_p); SaveProject(); }, 500); }; vs.MouseDoubleClick += (_, _) => vs.Value = 1; DockPanel.SetDock(vs, Dock.Right); vd.Children.Add(vs); vd.Children.Add(new TextBlock { Text = "Video", Foreground = Ui.R("Dim"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) }); Heads.Children.Add(vd); int have = _p.Clips.Count > 0 ? _p.Clips.Max(c => c.Tracks) : 0; var fp = _p.Clips.Find(c => !c.Gap)?.Path; var rec = fp is not null && File.Exists(fp) ? Library.I.Get(fp) : null;
+        Heads.Children.Clear(); Heads.Children.Add(new Border { Height = Timeline.RulerH, Child = Switches() }); OverHeads(); var vd = new DockPanel { Height = Timeline.VideoH }; var vs = new Slider { Style = (Style)FindResource("Thin"), Width = 62, Maximum = 1, Value = _p.VideoOpacity, ToolTip = "Video opacity. Double-click to reset", Margin = new Thickness(0, 0, 8, 0) }; vs.ValueChanged += (_, e) => { _p.VideoOpacity = e.NewValue > 0.97 ? 1 : e.NewValue; Eng?.RefreshLook(); Line.InvalidateVisual(); Soon("evolc", () => { _p.Edited = true; _h.Commit(_p); SaveProject(); }, 500); }; vs.MouseDoubleClick += (_, _) => vs.Value = 1; DockPanel.SetDock(vs, Dock.Right); vd.Children.Add(vs); vd.Children.Add(new TextBlock { Text = "Video", Foreground = Ui.R("Dim"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) }); Heads.Children.Add(vd);
         while (_p.TrackOn.Count < Line.Lanes) _p.TrackOn.Add(false); while (_p.TrackVol.Count < Line.Lanes) _p.TrackVol.Add(1);
         for (int k = 0; k < Line.Lanes; k++)
         {
-            int i = k; var d = new DockPanel { Height = Line.LaneH(i), LastChildFill = true }; var b = TrackButton(i, LabelFor(rec, i), _p.TrackOn[i] && i < have, i < have, () => ToggleLane(i)); if (i < have) b.ToolTip = $"{LabelFor(rec, i)}  (Shift + {i + 1})"; b.Padding = new Thickness(7, 1, 7, 1); b.FontSize = 12.5; b.VerticalAlignment = VerticalAlignment.Center; b.Margin = new Thickness(5, 0, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 104; b.HorizontalContentAlignment = HorizontalAlignment.Left;
-            var s = new Slider { Style = (Style)FindResource("Thin"), Width = 62, Maximum = 2, Value = _p.TrackVol[i], ToolTip = $"{LabelFor(rec, i)} volume", IsEnabled = i < have, Opacity = _p.TrackOn[i] && i < have ? 1 : 0.35, Margin = new Thickness(0, 0, 8, 0) }; s.ValueChanged += (_, e) => { _p.TrackVol[i] = Math.Abs(e.NewValue - 1) < 0.06 ? 1 : e.NewValue; Eng?.RefreshLook(); Line.InvalidateVisual(); Soon("evolc", () => { _p.Edited = true; _h.Commit(_p); SaveProject(); }, 500); };
+            if (!Line.HasRow(k)) continue; int i = k; var name = RowName(i); var d = new DockPanel { Height = Line.LaneH(i), LastChildFill = true }; var b = TrackButton(i, name, _p.TrackOn[i], true, () => ToggleLane(i)); b.ToolTip = $"{name}  (Shift + {i + 1})"; b.Padding = new Thickness(7, 1, 7, 1); b.FontSize = 12.5; b.VerticalAlignment = VerticalAlignment.Center; b.Margin = new Thickness(5, 0, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 104; b.HorizontalContentAlignment = HorizontalAlignment.Left;
+            var s = new Slider { Style = (Style)FindResource("Thin"), Width = 62, Maximum = 2, Value = _p.TrackVol[i], ToolTip = $"{name} volume", Opacity = _p.TrackOn[i] ? 1 : 0.35, Margin = new Thickness(0, 0, 8, 0) }; s.ValueChanged += (_, e) => { _p.TrackVol[i] = Math.Abs(e.NewValue - 1) < 0.06 ? 1 : e.NewValue; Eng?.RefreshLook(); Line.InvalidateVisual(); Soon("evolc", () => { _p.Edited = true; _h.Commit(_p); SaveProject(); }, 500); };
             DockPanel.SetDock(s, Dock.Right); d.Children.Add(s); d.Children.Add(b); Heads.Children.Add(d);
         }
         Heads.Children.Add(new Border { Height = Timeline.MusicH * Line.MusicRows, Child = new TextBlock { Text = "Added audio", Foreground = Ui.R("Dim"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) } });

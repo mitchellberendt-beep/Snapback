@@ -95,7 +95,7 @@ public sealed class EditEngine : IDisposable
     void Dress(Deck d)
     {
         if (d.Run is not { } r || r.C.Gap) return; var c = r.C; d.M.Set("audio-pitch-correction", Settings.Current.PitchFollows ? "no" : "yes"); d.M.Set("speed", c.Speed);
-        var tr = c.Freeze > 0 ? [] : P.TracksFor(c.Tracks); var s = "t" + string.Join(",", tr.Select(x => x.index + ":" + x.volume.ToString("0.00"))); if (s != d.Snd && d.M.Loaded) { d.M.SetTracks(tr); d.Snd = s; }
+        var tr = c.Freeze > 0 ? [] : P.TracksFor(c); var s = "t" + string.Join(",", tr.Select(x => x.index + ":" + x.volume.ToString("0.00"))); if (s != d.Snd && d.M.Loaded) { d.M.SetTracks(tr); d.Snd = s; }
         SetGain(d, Position);
     }
     /// <summary>Something about the picture or sound changed. It shows on the next screen refresh.</summary>
