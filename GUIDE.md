@@ -135,6 +135,9 @@ To begin again with an empty scene, use **Start capture setup over** in Settings
 - **+ Add** puts another layer, such as a webcam or capture card, in front. Drag it on the picture, resize it at the corners, or click **Full screen**. **Fit** shows all of it and **Fill** leaves no empty edges. When a device sends no picture, you see the layer behind it.
 - The top layer in the list is in front. Drag a layer up or down to change that.
 - A capture card or webcam that is completely covered by another layer, or hidden, goes silent by itself. Its row in the Audio Mixer says so, and the sound comes back when you can see it again.
+- **Turn a device off** with the power button on its layer when another program, such as OBS, needs your webcam or capture card. Snapback lets go of its picture and sound, and the layer keeps its place and settings. It stays off in every scene and after a restart, until you click the button again. This works while replay or a recording runs.
+- If another program is using the device, its layer says so. Close it there, then click **Try again**.
+- Snapback only opens a device while the Capture tab is open, replay is on or a recording runs, and only if the scene shows it. The eye also lets go of it, but hides the layer too.
 - **Scenes** are different setups, such as one with your webcam and one without. Right-click a scene to rename, copy or delete it.
 
 **Audio Mixer and sound tracks**

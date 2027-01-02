@@ -45,7 +45,7 @@ Record your games without a second app.
 - **On at the start, if you like:** Snapback asks once if replay should turn on each time it starts. It stays off unless you say yes.
 - **Starts with Windows, if you like:** it opens quietly by the clock, so replay is ready before your game is. This is off until you turn it on.
 - **Recording:** start it, and it runs until you stop it.
-- **Webcams and capture cards:** put them on top of your game at any size, up to full screen.
+- **Webcams and capture cards:** put them on top of your game at any size, up to full screen. Turn one off when another program needs it, and it keeps its place.
 - **Scenes:** keep different setups, such as one with your webcam and one without.
 - **Quality:** Performance, Balanced, High, Near-lossless or your own settings.
 - **Runs in the background:** close the window and replay keeps going. The icon by the clock shows what is on.

@@ -21,14 +21,15 @@ public sealed class Setup
     /// <summary>The list of detected sounds that aren't recorded is folded away.</summary>
     public bool Folded { get; set; } /// <summary>The programs in it that are rarely recorded are shown too.</summary>
     public bool Others { get; set; } /// <summary>Programs that were called "not a game", so nothing is said about them again.</summary>
-    public List<string> NotGames { get; set; } = [];
+    public List<string> NotGames { get; set; } = []; /// <summary>Webcams and capture cards that are turned off, in every scene. Snapback doesn't touch them, so other programs can.</summary>
+    public List<string> DevicesOff { get; set; } = []; public bool IsOff(Layer l) => l.Kind == "camera" && DevicesOff.Contains(l.Device);
     public List<Scene> Scenes { get; set; } = [Scene.Fresh("My scene")]; public int At { get; set; } public List<Voice> Voices { get; set; } = []; public Parts? Unfinished { get; set; }
     static string File_ => Path.Combine(Store.Dir, "capture.json"); static readonly Lock L = new();
     public static Setup Load() { Setup? s = null; try { if (File.Exists(File_)) s = JsonSerializer.Deserialize<Setup>(File.ReadAllText(File_)); } catch (Exception e) { Store.Log("capture settings: " + e.Message); try { File.Copy(File_, $"{File_}.{DateTime.Now:yyyy-MM-dd HH.mm.ss}.damaged", true); } catch { } } s ??= new() { Made = 2 }; if (s.Made < 2) s.Older(); if (s.Scenes.Count == 0) s.Scenes.Add(Scene.Fresh("My scene")); s.At = Math.Clamp(s.At, 0, s.Scenes.Count - 1); if (s.Secs.Length != 3) s.Secs = [30, 60, 180]; if (s.Keys.Length != 4) s.Keys = new Setup().Keys; return s; }
     /// <summary>A setup from before sound had to be added keeps recording what it did: everything confirmed, the microphone and the devices.</summary>
     void Older() { Made = 2; if (!Voices.Exists(v => v.Key == "mic:")) Voices.Add(new() { Key = "mic:", Name = "Microphone", Track = "mic", Sure = true }); foreach (var v in Voices) { if (v.Key.Contains(':')) v.Sure = true; if (v.Key == "mic:" && v.Track == "") v.Track = "mic"; } foreach (var s in Scenes) { foreach (var v in Voices.Where(v => v.Sure && v.Track != "")) s.In.Add(v.Key); foreach (var l in s.Pics.Where(p => p.Kind == "camera" && p.Sound != "")) { var k = "dev:" + l.Device; if (!s.In.Contains(k)) s.In.Add(k); if (!Voices.Exists(v => v.Key == k)) Voices.Add(new() { Key = k, Name = l.Name, Track = "game", Sure = true }); } } }
     /// <summary>Scenes, sound and shortcuts go back to how they were before the first use.</summary>
-    public void Empty() { Scenes = [Scene.Fresh("My scene")]; At = 0; Voices = []; NotGames = []; Folded = Others = false; Keys = ["", "", "", ""]; Secs = [30, 60, 180]; Replay = Taught = false; Save(); }
+    public void Empty() { Scenes = [Scene.Fresh("My scene")]; At = 0; Voices = []; NotGames = []; DevicesOff = []; Folded = Others = false; Keys = ["", "", "", ""]; Secs = [30, 60, 180]; Replay = Taught = false; Save(); }
     public void Save() { lock (L) try { Directory.CreateDirectory(Store.Dir); var t = File_ + ".new"; File.WriteAllText(t, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); File.Move(t, File_, true); } catch (Exception e) { Store.Log("capture settings: " + e.Message); } }
 }
 
@@ -90,7 +91,7 @@ public sealed class Deck : IDisposable
     {
         await _gate.WaitAsync().ConfigureAwait(false); try
         {
-            if (_end) return; Cams.Keep(_watched || S.Replay || _rec ? Scene.Pics : []); bool want = (S.Replay && !Ending || _rec) && Scene.Any; if (!want) { Drop(); Problem = S.Replay && !Scene.Any ? Nothing : ""; } else if (_e is null || !_rec && _key != KeyNow())
+            if (_end) return; Hold(); bool want = (S.Replay && !Ending || _rec) && Scene.Any; if (!want) { Drop(); Problem = S.Replay && !Scene.Any ? Nothing : ""; } else if (_e is null || !_rec && _key != KeyNow())
             {
                 Drop(); Starting = true; Tell(); try
                 {
@@ -108,6 +109,11 @@ public sealed class Deck : IDisposable
         }
         catch (Exception e) { Store.Log("capture: " + e); Problem = e.Message; } finally { _gate.Release(); Tell(); }
     }
+    /// <summary>Open the devices the scene shows while somebody looks at it or it is being recorded, and let go of all others.</summary>
+    public IEnumerable<string> Heard() => _e?.Sources.Select(s => s.Key) ?? [];
+    void Hold() { lock (_hold) Cams.Keep(!_end && (_watched || S.Replay || _rec) ? [.. Scene.Pics.Where(l => !S.IsOff(l))] : []); } readonly Lock _hold = new();
+    /// <summary>Turn a webcam or capture card itself on or off. Its layers keep their place, and what is running goes on. Off lets go of its picture and its sound at once.</summary>
+    public void Device(string dev, bool on) { lock (_hold) { S.DevicesOff = [.. S.DevicesOff.Where(x => x != dev), .. on ? Array.Empty<string>() : [dev]]; } S.Save(); Hold(); Refresh(); Tell(); }
     string _lookKey = ""; List<string> _t = []; public const string Nothing = "Add something to record first.";
     /// <summary>The scene or a layer was changed. Places and names take effect at once. A different monitor, size or set of tracks starts replay over.</summary>
     public void Update(bool save = true)
@@ -157,12 +163,12 @@ public sealed class Deck : IDisposable
     {
         var old = _rows.ToDictionary(r => r.Key); var l = new List<Row>(); if (Audio.PerApp) foreach (var a in _apps) { var r = Fill(new() { Key = a.Exe, Name = a.Name, Exe = a.Exe, Path = a.Path, Roots = a.Roots, Why = a.Why, Playing = a.Active, Usual = _rules.Usual(a) }, Suggest(a.Sort)); if (a.Doubled) { r.Track = "out"; r.On = false; r.Locked = true; } l.Add(r); }
         else l.Add(Fill(new() { Key = "pc:", Name = "PC sound", Kind = "pc", Playing = true, Why = "Windows can't give each program its own sound on this PC" }, "game"));
-        foreach (var c in Scene.Pics.Where(p => p.Kind == "camera" && p.Sound != "")) { var r = Fill(new() { Key = "dev:" + c.Device, Name = c.Name, Kind = "device", Of = c, Playing = true }, "game"); r.Hush = !c.Show ? "Off while the layer is hidden" : Scene.Covered(c, Shape, _e?.Board.Ratio ?? _look?.Ratio ?? 16 / 9.0) is { } n ? $"Off while {n} covers it" : ""; l.Add(r); } var (id, name) = _mic(); l.Add(Fill(new() { Key = "mic:", Name = "Microphone", Kind = "mic", Path = id, Why = name, Playing = true }, "mic"));
+        foreach (var c in Scene.Pics.Where(p => p.Kind == "camera" && p.Sound != "")) { var r = Fill(new() { Key = "dev:" + c.Device, Name = c.Name, Kind = "device", Of = c, Playing = true }, "game"); r.Hush = S.IsOff(c) ? DeviceOff : !c.Show ? "Off while the layer is hidden" : Scene.Covered(c, Shape, _e?.Board.Ratio ?? _look?.Ratio ?? 16 / 9.0) is { } n ? $"Off while {n} covers it" : ""; l.Add(r); } var (id, name) = _mic(); l.Add(Fill(new() { Key = "mic:", Name = "Microphone", Kind = "mic", Path = id, Why = name, Playing = true }, "mic"));
         foreach (var r in l) if (old.TryGetValue(r.Key, out var o)) { r.Level = o.Level; r.Clip = o.Clip; } bool same = l.Count == _rows.Count && l.Zip(_rows).All(z => z.First.Key == z.Second.Key && z.First.Track == z.Second.Track && z.First.Name == z.Second.Name && z.First.Gain == z.Second.Gain && z.First.Mute == z.Second.Mute && z.First.Playing == z.Second.Playing && z.First.On == z.Second.On && z.First.Hush == z.Second.Hush && z.First.Hint == z.Second.Hint && z.First.Usual == z.Second.Usual && z.First.Mine?.Sure == z.Second.Mine?.Sure); _rows = l; if (!same) Tell();
     }
     /// <summary>The size of what a layer shows now, or nothing when it is see-through.</summary>
-    string _hush = ""; /// <summary>A webcam that starts or stops can uncover what is behind it, and its sound follows.</summary>
-    public void Look() { var h = string.Join("|", Scene.Pics.Where(p => p.Kind == "camera" && p.Sound != "").Select(c => c.Name + (c.Show ? Scene.Covered(c, Shape, _e?.Board.Ratio ?? _look?.Ratio ?? 16 / 9.0) : "-"))); if (h == _hush) return; _hush = h; Refresh(); }
+    public const string DeviceOff = "Device off"; string _hush = ""; /// <summary>A webcam that starts or stops can uncover what is behind it, and its sound follows.</summary>
+    public void Look() { var h = string.Join("|", Scene.Pics.Where(p => p.Kind == "camera" && p.Sound != "").Select(c => c.Name + (S.IsOff(c) ? "off" : c.Show ? Scene.Covered(c, Shape, _e?.Board.Ratio ?? _look?.Ratio ?? 16 / 9.0) : "-"))); if (h == _hush) return; _hush = h; Refresh(); }
     static (double, double)? Shape(Layer l) => l.Kind == "display" ? (0, 0) : Cams.Get(l) is { Live: true } c ? (c.W, c.H) : null;
     /// <summary>A game in the picture that makes sound, while that sound isn't recorded. It stays until the sound is added, the game closes, or it is waved off.</summary>
     public Row? Missing { get; private set; } string _said = ""; /// <summary>A new one was found.</summary>
