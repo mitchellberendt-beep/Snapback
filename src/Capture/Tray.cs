@@ -7,28 +7,32 @@ namespace Snapback.Capture;
 
 /// <summary>
 /// The signs that something is being captured: on the taskbar button and in the corner by the clock. A filled red dot means recording.
-/// A blue ring with an arrow-like gap means replay is on. They differ in shape as well as colour.
+/// An open ring with an arrowhead means replay is on. They differ in shape as well as colour.
 /// </summary>
 public sealed class Tray
 {
     readonly Window _w; readonly Deck _d; readonly nint _h; string _now = "", _look = ""; nint _icon; bool _in; readonly uint _born = RegisterWindowMessageW("TaskbarCreated"); public string State => _now; public event Action<string>? Chosen;
     public Tray(Window w, Deck d) { _w = w; _d = d; _h = new WindowInteropHelper(w).EnsureHandle(); HwndSource.FromHwnd(_h)!.AddHook(Hook); _w.IsVisibleChanged += (_, _) => { if (!_gone) Update(); }; Update(); } bool _gone;
-    public static void Mark(DrawingContext c, bool rec, double x, double y, double s)
+    public static void Mark(DrawingContext c, bool rec, double x, double y, double s, string? color = null)
     {
-        c.DrawEllipse(Brushes.White, null, new Point(x, y), s, s); if (rec) { c.DrawEllipse(Ui.Fix("#E02B20"), null, new Point(x, y), s * 0.84, s * 0.84); return; }
-        c.DrawEllipse(Ui.Fix("#1466C8"), null, new Point(x, y), s * 0.84, s * 0.84); double r = s * 0.46; var g = new StreamGeometry(); using (var k = g.Open()) { k.BeginFigure(new(x - r * 0.2, y - r), false, false); k.ArcTo(new(x - r, y - r * 0.05), new(r, r), 0, true, SweepDirection.Clockwise, true, false); } c.DrawGeometry(null, new Pen(Brushes.White, s * 0.2), g);
-        var a = new StreamGeometry(); using (var k = a.Open()) { k.BeginFigure(new(x - r * 1.05, y - r * 0.98), true, true); k.LineTo(new(x + r * 0.05, y - r * 1.6), true, false); k.LineTo(new(x + r * 0.05, y - r * 0.35), true, false); } c.DrawGeometry(Brushes.White, null, a);
+        var k = Signs.Parse(color ?? Signs.Of(rec)); var ink = new SolidColorBrush(k); ink.Freeze(); var back = Signs.Behind(k); var o = new Point(x, y); c.DrawEllipse(back, null, o, s, s);
+        if (rec) { c.DrawEllipse(ink, null, o, s * 0.8, s * 0.8); return; }
+        // Three quarters of a ring with a big arrowhead at the top left, open in the middle, so it can't be taken for the dot.
+        double r = s * 0.56, w = s * 0.3; var g = new StreamGeometry(); using (var q = g.Open()) { q.BeginFigure(new(x, y - r), false, false); q.ArcTo(new(x - r, y), new(r, r), 0, true, SweepDirection.Clockwise, true, false); } c.DrawGeometry(null, new Pen(ink, w), g);
+        var a = new StreamGeometry(); using (var q = a.Open()) { q.BeginFigure(new(x - s * 0.62, y - r), true, true); q.LineTo(new(x + s * 0.06, y - r - s * 0.4), true, false); q.LineTo(new(x + s * 0.06, y - r + s * 0.4), true, false); } c.DrawGeometry(ink, null, a);
     }
     static RenderTargetBitmap Paint(int n, Action<DrawingContext> a) { var v = new DrawingVisual(); using (var c = v.RenderOpen()) a(c); var b = new RenderTargetBitmap(n, n, 96, 96, PixelFormats.Pbgra32); b.Render(v); b.Freeze(); return b; }
     /// <summary>Snapback's own icon with the sign in its corner.</summary>
-    public static BitmapSource Whole(bool? rec, int n, bool warn = false) { var d = BitmapDecoder.Create(new Uri("pack://application:,,,/app.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad); var f = d.Frames.OrderBy(x => x.PixelWidth < n ? 1000 : x.PixelWidth).First(); return Paint(n, c => { c.DrawImage(f, new Rect(0, 0, n, n)); if (rec is { } r) Mark(c, r, n * 0.68, n * 0.68, n * 0.32); if (warn) Bang(c, n * 0.27, n * 0.27, n * 0.27); }); }
+    public static BitmapSource Whole(bool? rec, int n, bool warn = false) { var d = BitmapDecoder.Create(new Uri("pack://application:,,,/app.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad); var f = d.Frames.OrderBy(x => x.PixelWidth < n ? 1000 : x.PixelWidth).First(); return Paint(n, c => { c.DrawImage(f, new Rect(0, 0, n, n)); if (rec is { } r) Mark(c, r, n * 0.63, n * 0.63, n * 0.37); if (warn) Bang(c, n * 0.27, n * 0.27, n * 0.27); }); }
     /// <summary>A yellow disc with an exclamation mark: a game's sound isn't recorded.</summary>
     static void Bang(DrawingContext c, double x, double y, double s) { c.DrawEllipse(Ui.Fix("#141006"), null, new Point(x, y), s, s); c.DrawEllipse(Ui.Fix("#FFC21A"), null, new Point(x, y), s * 0.86, s * 0.86); var k = Ui.Fix("#141006"); c.DrawRectangle(k, null, new Rect(x - s * 0.13, y - s * 0.56, s * 0.26, s * 0.66)); c.DrawEllipse(k, null, new Point(x, y + s * 0.42), s * 0.16, s * 0.16); }
-    public static BitmapSource Small(bool rec, bool warn = false) => Paint(32, c => { if (warn && !rec) Bang(c, 16, 16, 15); else Mark(c, rec, 16, 16, 15); });
+    public static BitmapSource Small(bool rec, bool warn = false, string? color = null, int n = 32) => Paint(n, c => { double m = n / 2.0, s = m - n / 32.0; if (warn && !rec) Bang(c, m, m, s); else Mark(c, rec, m, m, s, color); });
+    /// <summary>The size Windows draws icons at by the clock, so it doesn't have to shrink them.</summary>
+    static int Fit => Math.Clamp(GetSystemMetrics(49), 16, 64); [DllImport("user32")] static extern int GetSystemMetrics(int i);
     public void Update()
     {
         // A hidden window always has an icon here, or there would be no way back to it.
-        bool warn = _d.Missing is not null; string now = _d.Recording ? "rec" : _d.Replay ? "replay" : _w.IsVisible || !_w.IsLoaded ? "" : "idle"; string look = now + (warn ? "!" : ""); if (look != _look || _icon == 0 && now != "") { _look = look; _now = now; if (_icon != 0) { DestroyIcon(_icon); _icon = 0; } _w.TaskbarItemInfo ??= new(); _w.TaskbarItemInfo.Overlay = now is "" or "idle" ? null : Small(now == "rec", warn); if (now != "") _icon = Make(Whole(now == "idle" ? null : now == "rec", 32, warn)); }
+        bool warn = _d.Missing is not null; string now = _d.Recording ? "rec" : _d.Replay ? "replay" : _w.IsVisible || !_w.IsLoaded ? "" : "idle"; string look = now + (warn ? "!" : "") + (now == "" ? "" : Signs.Of(now == "rec")); if (look != _look || _icon == 0 && now != "") { _look = look; _now = now; if (_icon != 0) { DestroyIcon(_icon); _icon = 0; } _w.TaskbarItemInfo ??= new(); _w.TaskbarItemInfo.Overlay = now is "" or "idle" ? null : Small(now == "rec", warn); if (now != "") _icon = Make(Whole(now == "idle" ? null : now == "rec", Fit, warn)); }
         _w.TaskbarItemInfo ??= new(); string tip = now == "rec" ? Trial.Title + " is recording" : now == "replay" ? _d.Running ? Trial.Title + ": instant replay is on" : Trial.Title + ": instant replay is waiting" : now == "idle" ? Trial.Title : ""; if (_d.Missing is { } m && now != "") tip = (tip + ". " + m.Name + "'s sound may not be recorded") is var all && all.Length > 127 ? all[..127] : all; _w.TaskbarItemInfo.Description = tip; var d = new DATA { size = Marshal.SizeOf<DATA>(), hwnd = _h, id = 9, flags = 1 | 2 | 4, callback = 0x8002, icon = _icon, tip = tip, info = "", title = "" }; if (now == "") { if (_in) Shell_NotifyIconW(2, ref d); _in = false; return; } if (!Shell_NotifyIconW(_in ? 1u : 0u, ref d) && _in) Shell_NotifyIconW(0, ref d); _in = true;
     }
     /// <summary>Where Windows keeps the icon. Empty when it has none.</summary>

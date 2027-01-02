@@ -16,6 +16,8 @@ public sealed class Setup
     public string[] Keys { get; set; } = ["", "", "", ""]; /// <summary>2 since sound has to be added before it is recorded.</summary>
     public int Made { get; set; }
     public Quality Quality { get; set; } = new(); public bool Tell { get; set; } = true; public bool Tray { get; set; } = true; public bool TrayTold { get; set; }
+    /// <summary>The colors of the signs for replay and recording. Empty is red.</summary>
+    public string ReplayColor { get; set; } = ""; public string RecordColor { get; set; } = "";
     /// <summary>The list of detected sounds that aren't recorded is folded away.</summary>
     public bool Folded { get; set; } /// <summary>The programs in it that are rarely recorded are shown too.</summary>
     public bool Others { get; set; } /// <summary>Programs that were called "not a game", so nothing is said about them again.</summary>
@@ -179,6 +181,7 @@ public sealed class Deck : IDisposable
     }
     /// <summary>The game is on what the scene shows, and not on another monitor.</summary>
     public bool Shown { get; private set; } bool Seen1(Win.App w) { if (Scene.Display is not { Mode: "screen" } l) return true; var all = Board.All(); var want = (all.Find(x => x.Id == l.Monitor) ?? all.FirstOrDefault())?.Id; var on = Win.MonitorOf(w.Hwnd); return want is null || on == "" || on.Equals(want, StringComparison.OrdinalIgnoreCase); }
+    public void Refreshed() => Tell();
     public void NotGame(Row r) { if (!Denied(r.Key)) S.NotGames.Add(r.Key); Missing = null; Kept(); }
     IEnumerable<(string, int, float, Func<(IAudioClient?, int, string)>)> Wants()
     {

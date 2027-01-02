@@ -120,7 +120,8 @@ To begin again with an empty scene, use **Start capture setup over** in Settings
 - Clips and recordings go to your clips folder, or to the game's own folder there if it has one, and show up under **Recently captured** in **View** straight away.
 
 **While Snapback is closed**
-- With replay or a recording on, closing the window keeps Snapback running by the clock. A **red dot** on its icon means it is recording. A **blue arrow** means replay is on.
+- With replay or a recording on, closing the window keeps Snapback running by the clock. A **filled red dot** on its icon means it is recording. A **red arrow ring** means replay is on. The same signs are on the **Capture** tab and the taskbar button.
+- To change their colors, go to **Settings**, **Capture**, and pick one beside **Replay sign** or **Recording sign**, or click **Custom…**. **Default** goes back to red.
 - A **yellow exclamation mark** means a game's sound may not be recorded.
 - Click the icon to open Snapback, or right-click it to save, stop or quit.
 - Replay never holds up shutting down your PC. If a recording is running, Windows waits a moment while Snapback finishes the file.

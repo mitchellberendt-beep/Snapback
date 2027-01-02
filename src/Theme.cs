@@ -103,7 +103,7 @@ public sealed class ColorsWindow
         Group("Dark", Theme.Dark); Group("Light", Theme.Light); var h = Ui.Text("Your own", false, 14); h.FontWeight = FontWeights.SemiBold; h.Margin = new Thickness(0, 14, 0, 6); p.Children.Add(h);
         var two = new Grid(); two.ColumnDefinitions.Add(new()); two.ColumnDefinitions.Add(new() { Width = new GridLength(16) }); two.ColumnDefinitions.Add(new()); _pb = new("Background", _bg, c => Own(c, _ac)); _pa = new("Accent", _ac, c => Own(_bg, c)); Grid.SetColumn(_pa, 2); two.Children.Add(_pb); two.Children.Add(_pa); p.Children.Add(two);
         _warn = Ui.Text("", false, 12.5); _warn.Foreground = Ui.B("#F7CE6E"); _warn.Margin = new Thickness(0, 10, 0, 0); _warn.MinHeight = 34; p.Children.Add(_warn);
-        var note = Ui.Text("Recording red and the green, yellow and red of the sound levels never change.", true, 12); p.Children.Add(note);
+        var note = Ui.Text("The green, yellow and red of the sound levels never change. The colors of the replay and recording signs are in Settings, under Capture.", true, 12); p.Children.Add(note);
         var d = new DockPanel { Margin = new Thickness(0, 14, 0, 0), LastChildFill = false }; var reset = Ui.Btn("Back to the standard look", () => Pick("")); reset.Margin = new Thickness(0); d.Children.Add(reset); var ok = Ui.Btn("Save", Save, true); DockPanel.SetDock(ok, Dock.Right); var no = Ui.Btn("Cancel", _w.Close); DockPanel.SetDock(no, Dock.Right); d.Children.Add(ok); d.Children.Add(no); p.Children.Add(d); _w.Content = p; Mark();
         _w.Closed += (_, _) => { Now = null; if (!_keep) Theme.Apply(_s); };
     }
@@ -119,7 +119,7 @@ public sealed class ColorsWindow
     void Mark() { foreach (var (b, id) in _tiles) b.BorderBrush = id == _id ? Ui.R("Accent") : Ui.R("CardLine"); _warn.Text = Theme.Warn(_bg, _ac); }
 
     /// <summary>One colour: a field for how strong and how bright, a strip for the hue, and the code for exact colours.</summary>
-    sealed class Picker : StackPanel
+    internal sealed class Picker : StackPanel
     {
         readonly Action<string> _say; double _h, _s, _v; readonly Border _sw; readonly TextBox _box; readonly Area _f, _b; bool _own;
         public Picker(string name, string at, Action<string> say)
