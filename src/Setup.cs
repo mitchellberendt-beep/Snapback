@@ -11,6 +11,7 @@ public static class Setup
     /// <summary>Where this PC's OBS saves its recordings, so a new user starts in the right place.</summary>
     public static string? ObsFolder()
     {
+        if (Trial.On) return null;
         try
         {
             var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "obs-studio", "basic", "profiles"); if (!Directory.Exists(d)) return null;
@@ -30,6 +31,7 @@ public static class Setup
     }
     public static void Register(MainWindow w)
     {
+        if (Trial.On) { w.Say("The trial copy leaves your Windows settings alone."); return; }
         try
         {
             var exe = Environment.ProcessPath!;
@@ -44,7 +46,7 @@ public static class Setup
         catch (Exception e) { Log.Write("register: " + e); w.Say("Couldn't register with Windows: " + e.Message, true); }
     }
     /// <summary>Keep the version Windows lists under Installed apps right after an update.</summary>
-    public static void Version(string v) { try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapback", true); if (k?.GetValue("InstallLocation") is string d && Path.GetFullPath(d).TrimEnd('\\').Equals(Path.GetDirectoryName(AppContext.BaseDirectory.TrimEnd('\\')), StringComparison.OrdinalIgnoreCase)) k.SetValue("DisplayVersion", v); } catch (Exception e) { Log.Write("version: " + e.Message); } }
+    public static void Version(string v) { if (!Trial.On) try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapback", true); if (k?.GetValue("InstallLocation") is string d && Path.GetFullPath(d).TrimEnd('\\').Equals(Path.GetDirectoryName(AppContext.BaseDirectory.TrimEnd('\\')), StringComparison.OrdinalIgnoreCase)) k.SetValue("DisplayVersion", v); } catch (Exception e) { Log.Write("version: " + e.Message); } }
     static void Shortcut(string exe)
     {
         var t = Type.GetTypeFromProgID("WScript.Shell"); if (t is null) return; dynamic sh = Activator.CreateInstance(t)!; dynamic l = sh.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Snapback.lnk")); l.TargetPath = exe; l.WorkingDirectory = Path.GetDirectoryName(exe); l.Description = "Watch and trim game clips"; l.Save();

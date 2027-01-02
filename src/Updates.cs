@@ -20,7 +20,7 @@ public static class Updates
     static readonly string? Local = Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1" && Environment.GetEnvironmentVariable("SNAPBACK_UPDATE") is { } u && u.StartsWith("http://127.0.0.1:") ? u.TrimEnd('/') : null;
     static string Feed => Local is not null ? Local + "/update.json" : $"https://github.com/{Repo}/releases/latest/download/update.json";
     static bool Ours(string url) => url.StartsWith(Local is not null ? Local + "/" : $"https://github.com/{Repo}/releases/download/", StringComparison.OrdinalIgnoreCase);
-    public static bool On => Local is not null || Repo.Contains('/');
+    public static bool On => Local is not null || !Trial.On && Repo.Contains('/');
     static readonly HttpClient Web = Make(); static HttpClient Make() { var h = new HttpClient { Timeout = TimeSpan.FromMinutes(30) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Snapback"); return h; }
 
     public enum S { Idle, Checking, Current, Found, Loading, Ready, Failed }

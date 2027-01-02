@@ -9,9 +9,9 @@ namespace Snapback;
 
 public sealed class Settings
 {
-    public string LibraryRoot { get; set; } = Setup.ObsFolder() ?? Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-    public string RenderRoot { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Snapback");
-    public string ScreenshotFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+    public string LibraryRoot { get; set; } = Setup.ObsFolder() ?? Trial.Folder("Clips", Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+    public string RenderRoot { get; set; } = Trial.Folder("Exports", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Snapback"));
+    public string ScreenshotFolder { get; set; } = Trial.Folder("Screenshots", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots"));
     public List<string> TrackLabels { get; set; } = ["Full Mix", "Track 2", "Track 3", "Track 4", "Track 5"];
     /// <summary>Game tag in a file name -> folder it belongs in. Learned from where you move clips.</summary>
     public Dictionary<string, string> GameFolders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -26,7 +26,7 @@ public sealed class Settings
     public bool PitchFollows { get; set; } = true;
     /// <summary>What Vegas calls Disable resample: frames are repeated or skipped, never blended together.</summary>
     public bool NoResample { get; set; } = true;
-    public string ProjectFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Snapback Projects"); /// <summary>Where Add audio opens. Downloads, unless it was changed in Settings.</summary>
+    public string ProjectFolder { get; set; } = Trial.Folder("Projects", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Snapback Projects")); /// <summary>Where Add audio opens. Downloads, unless it was changed in Settings.</summary>
     public List<string> SoundsUsed { get; set; } = []; public string AudioFolder { get; set; } = Downloads; public bool AudioMoved { get; set; } static string Downloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
     /// <summary>Which tracks show a waveform: "first", "all", "pick" or "off". The last one that was on comes back with L, L.</summary>
     public string WaveMode { get; set; } = "first"; public string WaveLast { get; set; } = "first"; public List<int> WavePick { get; set; } = [0];

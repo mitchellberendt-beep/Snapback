@@ -57,7 +57,7 @@ public partial class MainWindow
         ViewStage.Visibility = edit ? Visibility.Hidden : Visibility.Visible; EditStage.Visibility = edit ? Visibility.Visible : Visibility.Hidden; EditBox.Visibility = EditSplit.Visibility = edit ? Visibility.Visible : Visibility.Collapsed;
         EditRow.Height = new GridLength(0); EditRow.MinHeight = edit ? 130 : 0; Side(); Spread();
         MoveTab(true); if (edit) { Motion.In(EditBox, 0, 18, 170); Motion.In(Props, 14, 0, 170); } else Motion.In(ViewBar, 0, 12, 170);
-        if (edit) { _v?.Pause(true); EnterEdit(); ShowName(); Title = "Snapback"; } else { Eng?.Pause(); SaveProject(); UpdateClip(); UpdatePlay(); }
+        if (edit) { _v?.Pause(true); EnterEdit(); ShowName(); Title = Trial.Title; } else { Eng?.Pause(); SaveProject(); UpdateClip(); UpdatePlay(); }
     }
     /// <summary>The clip being watched goes on the timeline, unless that would throw away unfinished work.</summary>
     void EnterEdit()

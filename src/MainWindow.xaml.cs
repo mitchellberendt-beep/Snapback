@@ -20,7 +20,7 @@ public partial class MainWindow : Window
 
     public MainWindow(string? open)
     {
-        InitializeComponent(); if (Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1") { ShowActivated = false; SourceInitialized += (_, _) => Back(); }
+        InitializeComponent(); Title = BrandName.Text = Trial.Title; if (Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1") { ShowActivated = false; SourceInitialized += (_, _) => Back(); }
         _chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this); Focusable = true; FocusVisualStyle = null; Activated += (_, _) => { if (Keyboard.FocusedElement is null) Refocus(); };
         ComponentDispatcher.ThreadPreprocessMessage += (ref MSG m, ref bool _) => { if (m.message == 0x100 && Keyboard.FocusedElement is null) Refocus(); };
         _pending = open; _openedWithClip = open is not null; FileSlot.Content = _files; TabQueue.SizeChanged += (_, _) => MoveTab(false);
@@ -70,7 +70,7 @@ public partial class MainWindow : Window
     async void Probe(string path) { try { var m = await MediaInfo.Probe(path); if (_path == path) { _info = m; BuildTracks(); UpdateClip(); } } catch (Exception e) { Log.Write("probe: " + e.Message); } }
     void UpdateClip()
     {
-        var name = _path is null ? "" : Path.GetFileNameWithoutExtension(_path); if (!Editing) { Heading.ToolTip = null; Heading.Text = Caps.Up(name) + (_info is { HasVideo: true } m ? $"   {m.Width}×{m.Height} · {m.Fps:0.##} fps" : ""); Title = name.Length > 0 ? name + " - Snapback" : "Snapback"; }
+        var name = _path is null ? "" : Path.GetFileNameWithoutExtension(_path); if (!Editing) { Heading.ToolTip = null; Heading.Text = Caps.Up(name) + (_info is { HasVideo: true } m ? $"   {m.Width}×{m.Height} · {m.Fps:0.##} fps" : ""); Title = name.Length > 0 ? name + " - " + Trial.Title : Trial.Title; }
         bool fav = _rec?.Favorite == true; BtnFav.IsChecked = false; BtnFav.Content = fav ? "\uE735" : "\uE734"; BtnFav.Foreground = fav ? Ui.B("#F2C14E") : Ui.R("Fg"); BtnMove.Visibility = Visibility.Collapsed; ClipBtns.IsEnabled = _path is not null; BuildTags();
         if (_path is { } p && _rec is { } r && Library.IsIn(p, S.LibraryRoot) && Library.FolderFor(r) is { } f) { BtnMove.Content = (f.exists ? "Move to " : "New folder: ") + Path.GetFileName(f.dir); BtnMove.Tag = f.dir; BtnMove.ToolTip = $"This clip is {r.Played}"; BtnMove.Visibility = Visibility.Visible; }
     }
@@ -366,8 +366,8 @@ public partial class MainWindow : Window
 
     void OnClose(object? s, System.ComponentModel.CancelEventArgs e)
     {
-        StopRecording(); _tour?.End(false); if (HoldOpen()) { e.Cancel = true; return; }
+        StopRecording(); _askedNow = true; _tour?.End(false); _askedNow = false; if (HoldOpen()) { e.Cancel = true; return; }
         if (Exporter.Jobs.Any(j => !j.Done && !j.Failed) && !Ui.Confirm(this, "Export still running", "Closing now will cancel the export that's in progress.", "Close anyway") || !TrimMayClose() || !MayLeaveAll()) { e.Cancel = true; return; }
-        if (_full) FullScreen(false); if (_mini) Mini(false); S.Maximized = WindowState == WindowState.Maximized; var r = RestoreBounds; if (!r.IsEmpty) S.Bounds = [r.X, r.Y, r.Width, r.Height]; S.Save(); SaveProject(); Library.I.Flush(); CompositionTarget.Rendering -= Frame; EndCapture(); _v?.Dispose(); Eng?.Dispose(); FF.KillAll();
+        if (_full) FullScreen(false); if (_mini) Mini(false); S.Maximized = WindowState == WindowState.Maximized; var r = RestoreBounds; if (!r.IsEmpty) S.Bounds = [r.X, r.Y, r.Width, r.Height]; S.Save(); SaveProject(); Library.I.Flush(); CompositionTarget.Rendering -= Frame; Watch.Why(_quit ? "Quit was chosen, or the recording was finished first" : "the main window was closed"); EndCapture(); _v?.Dispose(); Eng?.Dispose(); FF.KillAll();
     }
 }
