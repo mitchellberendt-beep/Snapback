@@ -9,7 +9,8 @@ namespace Snapback;
 
 public sealed class Settings
 {
-    public string LibraryRoot { get; set; } = Trial.Folder("Clips", Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+    string _clips = Trial.Folder("Clips", Environment.GetFolderPath(Environment.SpecialFolder.MyVideos)); /// <summary>Always with Windows' own slashes, however it was typed, so it can be compared with the folder on screen.</summary>
+    public string LibraryRoot { get => _clips; set => _clips = value?.Replace('/', '\\') ?? ""; }
     public string RenderRoot { get; set; } = Trial.Folder("Exports", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Snapback"));
     public string ScreenshotFolder { get; set; } = Trial.Folder("Screenshots", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots"));
     public List<string> TrackLabels { get; set; } = ["Full Mix", "Track 2", "Track 3", "Track 4", "Track 5"];
