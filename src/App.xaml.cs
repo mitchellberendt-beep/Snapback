@@ -8,8 +8,15 @@ public partial class App : Application
 {
     static readonly string Name = "Snapback-" + (Environment.GetEnvironmentVariable("SNAPBACK_DATA") is null ? "main" : "test");
     Mutex? _mx;
+    /// <summary>
+    /// WPF asks Windows for its text input manager, and lets go of it again, for every single message. Twice in testing Windows handed back something
+    /// unusable and Snapback closed. Keeping one for as long as Snapback runs means it is never taken down and built again.
+    /// </summary>
+    static object? _text; [System.Runtime.InteropServices.DllImport("msctf")] static extern int TF_CreateThreadMgr([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.IUnknown)] out object? o);
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        try { _ = TF_CreateThreadMgr(out _text); } catch (Exception x) { Log.Write("text input: " + x.Message); }
         base.OnStartup(e);
         DispatcherUnhandledException += (_, x) => { Log.Write("error: " + x.Exception); x.Handled = true; (MainWindow as MainWindow)?.Say("Something went wrong: " + x.Exception.Message, true); };
         TaskScheduler.UnobservedTaskException += (_, x) => { Log.Write("task: " + x.Exception); x.SetObserved(); };

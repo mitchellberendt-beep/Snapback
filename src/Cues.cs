@@ -53,7 +53,8 @@ public partial class MainWindow
     void Spread()
     {
         if (!Editing || EditStage is null || ActualWidth < 100) return; double list = FileCol.Width.IsAbsolute ? FileCol.Width.Value : FileCol.ActualWidth, stage = ActualWidth - 16 - list - (list > 0 ? 8 : 0), h = ActualHeight;
-        PropCol.Width = new GridLength(Math.Clamp(stage * S.PropShare, 254, Math.Clamp(stage - 308, 254, 620))); EditRow.Height = new GridLength(Math.Clamp(h * S.TimeShare, 150, Math.Max(150, h - 320)));
+        // In a narrow window the picture gives way, so nothing in the Render section is cut off.
+        PicCol.MinWidth = Math.Clamp(stage - 262, 60, 300); PropCol.Width = new GridLength(Math.Clamp(stage * S.PropShare, 254, Math.Clamp(stage - 308, 254, 620))); EditRow.Height = new GridLength(Math.Clamp(h * S.TimeShare, 150, Math.Max(150, h - 320)));
     }
     /// <summary>Remember where the dividers were put, as shares.</summary>
     void KeepShares() { if (!Editing) return; if (EditStage.ActualWidth > 300) S.PropShare = Math.Clamp(PropCol.ActualWidth / EditStage.ActualWidth, 0.1, 0.6); if (EditRow.ActualHeight > 100) S.TimeShare = Math.Clamp(EditRow.ActualHeight / ActualHeight, 0.12, 0.8); S.Save(); }

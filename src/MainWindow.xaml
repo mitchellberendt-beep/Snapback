@@ -78,7 +78,7 @@
       </Grid>
       <!-- EDIT -->
       <Grid x:Name="EditStage" Grid.Column="2" Visibility="Hidden">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="300"/><ColumnDefinition Width="Auto"/><ColumnDefinition x:Name="PropCol" Width="270" MinWidth="254" MaxWidth="620"/></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition x:Name="PicCol" Width="*" MinWidth="300"/><ColumnDefinition Width="Auto"/><ColumnDefinition x:Name="PropCol" Width="270" MinWidth="254" MaxWidth="620"/></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Border x:Name="AskBar" Background="#3A3320" Padding="12,6" Visibility="Collapsed"><DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" x:Name="AskBtns"/><TextBlock x:Name="AskText" VerticalAlignment="Center" FontSize="12.5" TextTrimming="CharacterEllipsis"/></DockPanel></Border>
         <Grid Grid.Row="1" Background="Black"><l:VideoHost x:Name="EditA"/></Grid>
@@ -90,7 +90,7 @@
           </DockPanel>
         </Border>
         <GridSplitter Grid.Column="1" Grid.RowSpan="4" Width="8" HorizontalAlignment="Stretch" Background="{StaticResource SplitV}" Focusable="False" ToolTip="Drag to resize" DragCompleted="PropSplit_Done"/>
-        <Border Grid.Column="2" Grid.RowSpan="4" Background="{StaticResource Panel}"><DockPanel><Border x:Name="RenderPane" DockPanel.Dock="Bottom" BorderBrush="{StaticResource Sect}" BorderThickness="0,2,0,0" Padding="12,8,12,12"><StackPanel x:Name="RenderBox"/></Border><ScrollViewer x:Name="PropPane" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="Props" Margin="14,10"/></ScrollViewer></DockPanel></Border>
+        <Border Grid.Column="2" Grid.RowSpan="4" Background="{StaticResource Panel}"><DockPanel><Border x:Name="RenderPane" DockPanel.Dock="Bottom" BorderBrush="{StaticResource Sect}" BorderThickness="0,2,0,0" Padding="12,8,12,12"><ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-10,0"><StackPanel x:Name="RenderBox" Margin="0,0,10,0"/></ScrollViewer></Border><ScrollViewer x:Name="PropPane" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="Props" Margin="14,10"/></ScrollViewer></DockPanel></Border>
       </Grid>
     </Grid>
     <GridSplitter x:Name="EditSplit" DragCompleted="EditSplit_Done" Grid.Row="2" Height="8" HorizontalAlignment="Stretch" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="{StaticResource SplitH}" Visibility="Collapsed" Focusable="False"/>
