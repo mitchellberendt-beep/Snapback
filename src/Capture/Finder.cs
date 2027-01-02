@@ -21,7 +21,7 @@ public static class Finder
     public static void Quiet() { foreach (var (_, m) in _meters) Marshal.ReleaseComObject(m); _meters.Clear(); }
     public static List<SoundApp> Look(Rules rules, string? game)
     {
-        Quiet(); var ps = Procs(); var l = new Dictionary<string, SoundApp>(StringComparer.OrdinalIgnoreCase); int me = Environment.ProcessId; var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); if (e.EnumAudioEndpoints(0, 1, out var c) < 0) return []; c.GetCount(out uint n); var iid = typeof(IAudioSessionManager2).GUID;
+        Quiet(); var ps = Procs(); var l = new Dictionary<string, SoundApp>(StringComparer.OrdinalIgnoreCase); int me = Environment.ProcessId; var e = (IMMDeviceEnumerator)SoundDevices.New(); if (e.EnumAudioEndpoints(0, 1, out var c) < 0) return []; c.GetCount(out uint n); var iid = typeof(IAudioSessionManager2).GUID;
         for (uint i = 0; i < n; i++)
         {
             if (c.Item(i, out var d) < 0 || d.Activate(ref iid, 23, 0, out var o) < 0) continue; if (((IAudioSessionManager2)o).GetSessionEnumerator(out var se) < 0) continue; se.GetCount(out int k);

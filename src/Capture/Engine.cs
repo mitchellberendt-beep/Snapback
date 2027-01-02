@@ -25,7 +25,7 @@ sealed class Ring(double hold, long limit, bool video)
     double secs = hold; public double Keep { set { lock (_k) secs = value; } }
     sealed class Piece { public double Pts; public MemoryStream Data = null!; }
     readonly Stack<MemoryStream> _spare = new(); int _lent; MemoryStream Fresh() { if (!_spare.TryPop(out var m)) return new(1 << 20); m.SetLength(0); return m; }
-    readonly LinkedList<Piece> _l = new(); readonly Lock _k = new(); byte[]? _pat, _pmt; int _pid = -1; long _wrap, _raw = -1; FileStream? _rec; bool _recWait; double _recFrom;
+    readonly LinkedList<Piece> _l = new(); readonly Lock _k = new(); byte[]? _pat, _pmt; int _pid = -1; long _wrap, _raw = -1; FileStream? _rec; long _flat; bool _recWait; double _recFrom;
     public double Last { get; private set; } public long Held { get; private set; } public double Secs { get { lock (_k) return _l.First is { } f ? Last - f.Value.Pts : 0; } } public double RecSecs { get { lock (_k) return _rec is null || _recWait ? 0 : Last - _recFrom; } }
     public void Read(Stream f)
     {
@@ -40,7 +40,7 @@ sealed class Ring(double hold, long limit, bool video)
             if (_raw >= 0 && pts < _raw - (1L << 32)) _wrap += 1L << 33; _raw = pts; Last = (pts + _wrap) / 90000.0; if (!video && _l.Last is { } z && Last - z.Value.Pts < 0.5) key = false;
             if (key) { _l.AddLast(new Piece { Pts = Last, Data = Fresh() }); while (_l.Count > 1 && (Last - _l.First!.Next!.Value.Pts >= secs || Held > limit)) { Held -= _l.First.Value.Data.Length; if (_lent == 0 && _spare.Count < 4) _spare.Push(_l.First.Value.Data); _l.RemoveFirst(); } if (_rec is not null && _recWait && _pat is not null && _pmt is not null) { _recWait = false; _recFrom = Last; _rec.Write(_pat); _rec.Write(_pmt); } }
         }
-        if (_l.Last is { } g) { g.Value.Data.Write(p); Held += 188; } if (_rec is not null && !_recWait) _rec.Write(p);
+        if (_l.Last is { } g) { g.Value.Data.Write(p); Held += 188; } if (_rec is not null && !_recWait) { _rec.Write(p); if (Environment.TickCount64 - _flat > 1000) { _flat = Environment.TickCount64; _rec.Flush(); } } // so a crash costs a second at most
     }
     /// <summary>What is held from a moment on, ready to be written out, and when it starts.</summary>
     public (List<ArraySegment<byte>> parts, double from) Copy(double from) { lock (_k) { if (_pat is null || _pmt is null || _l.Count == 0) throw new InvalidOperationException("Nothing captured yet."); var l = _l.ToList(); int a = Math.Max(0, l.FindLastIndex(x => x.Pts <= from)); _lent++; return ([_pat, _pmt, .. l.Skip(a).Select(x => new ArraySegment<byte>(x.Data.GetBuffer(), 0, (int)x.Data.Length))], l[a].Pts); } }

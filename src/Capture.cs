@@ -8,6 +8,7 @@ namespace Snapback;
 public partial class MainWindow
 {
     Deck? _deck; Shortcuts? _short; Tray? _tray; Page? _cap; bool _quit;
+    internal Capture.Setup? CaptureSetup => _deck?.S;
     FrameworkElement CapturePage() => _cap ??= new Page(this, _deck!, _short!, () => StartTour("capture"));
     void StartCapture()
     {
@@ -35,6 +36,16 @@ public partial class MainWindow
     /// <summary>Asked once: at the end of the first setup, or after the update that brought capture.</summary>
     void MaybeAskReplay() { if (_deck is not { S.Asked: false } d || _askedNow || S.TourDue || _tour is not null || !IsVisible || Environment.GetEnvironmentVariable("SNAPBACK_TEST") == "1") return; _askedNow = true; Page.Ask(this, d, _short!); }
 
+    void GoCapture() { LeaveQueue(); TabCap.IsChecked = true; }
+    List<Step> StepsCapture() =>
+    [
+        new("Capture", "Each app gets its own sound track", "Everything that makes sound shows up here: your game, Discord, music and your microphone. On separate tracks, you can turn one down or off later without touching the rest.", () => Where(_cap!.MixPart), null, null, GoCapture),
+        new("Capture", "Check the track once", "Snapback suggests a track for each app. If it's right, click Confirm. If not, pick another track from the menu. It remembers your choice, also after the app restarts or updates.", () => Where(_cap!.MixPart), null, null, GoCapture, p => { var t = Ui.Text("No apps in the list? Start your game or Discord and let it make a sound.", true, 12.5); t.Margin = new Thickness(0, 10, 0, 0); p.Children.Add(t); }),
+        new("Capture", "These are the tracks in your clip", "Drag them into the order you want. Right-click one to rename it, recolor it or combine it with another. Track 1 is always the Full Mix, which is what other players play.", () => Where(_cap!.TrackPart), null, null, GoCapture),
+        new("Capture", "Set the levels", "The slider makes an app louder or quieter in the recording only. You still hear it as before. Green is fine, yellow is loud, and red is nearly too loud.", () => Where(_cap!.MixPart), null, null, GoCapture),
+        new("Capture", "One limit", "Voice chat that is part of a game can't be separated from the game, because both come out of the same program. Use Discord or another separate app if you want voices on their own track.", () => Where(_cap!.NotePart), null, null, GoCapture),
+        new("Capture", "Save what just happened", "Turn on instant replay here. Then a shortcut saves the last moments, in any of the three lengths above. Or press Start recording to record everything until you stop.", () => Where(_cap!.BarPart), null, null, () => { GoCapture(); _deck!.S.Taught = true; _deck.S.Save(); })
+    ];
     /// <summary>Checks of the capture side. Only made-up pictures, programs and sounds are used for these.</summary>
     async Task TestCap(string[] a, Action<string> W)
     {
@@ -46,7 +57,7 @@ public partial class MainWindow
             case "gain": d.SetGain(R(a[2]), P(a[3])); break; case "mute": d.SetMute(R(a[2]), a[3] == "1"); break; case "send": d.Send(R(a[2]), d.Scene.Sounds.Find(t => t.Name == a[3])?.Id ?? a[3]); break; case "agree": d.Agree(R(a[2])); break; case "track": d.AddTrack("", a[2], "#F27BB5"); break; case "combine": _cap!.Combine(d.Scene.Sounds.First(t => t.Name == a[2]), d.Scene.Sounds.First(t => t.Name == a[3])); break; case "order": _cap!.Shift(d.Scene.Sounds, int.Parse(a[2]), int.Parse(a[3])); d.Update(); break;
             case "addcam": _cap!.AddCam(Cam.Devices()[int.Parse(a[2])]); break; case "place": { var l = L(a[2]); (l.X, l.Y, l.W, l.H) = (P(a[3]), P(a[4]), P(a[5]), P(a[6])); if (a.Length > 7) l.Fill = a[7] == "fill"; d.Update(); break; } case "show": L(a[2]).Show = a[3] == "1"; d.Update(); break; case "device": L(a[2]).Device = a[3]; d.Update(); break; case "window": d.Scene.Display!.Mode = a[2] == "" ? "screen" : "window"; d.Scene.Display.Exe = a[2]; d.Update(); break; case "pointer": d.Scene.Display!.Pointer = a[2] == "1"; d.Update(); break;
             case "scene": if (a[2] == "new") d.S.Scenes.Add(Capture.Scene.Fresh(a[3])); else if (a[2] == "copy") d.S.Scenes.Add(d.Scene.Copy(a[3])); else d.Switch(int.Parse(a[2])); d.Update(); break; case "quality": d.S.Quality = new() { Preset = "Custom", Height = int.Parse(a[2]), Fps = int.Parse(a[3]), Codec = a[4], Level = int.Parse(a[5]) }; d.Update(); break; case "select": _cap!.Pic.Selected = L(a[2]); d.Update(); break;
-            case "drag": { double w = _cap!.Pic.ActualWidth, h = _cap.Pic.ActualHeight; _cap.Pic.Down(new(P(a[2]) * w, P(a[3]) * h)); for (int i = 1; i <= 8; i++) _cap.Pic.Drag(new((P(a[2]) + (P(a[4]) - P(a[2])) * i / 8) * w, (P(a[3]) + (P(a[5]) - P(a[3])) * i / 8) * h), false); _cap.Pic.Up(); break; } case "ask": _ = Dispatcher.BeginInvoke(() => Page.Ask(this, d, _short!)); break; case "keyask": _ = Dispatcher.BeginInvoke(() => _short!.Ask(this, 0, () => { })); break; case "hide": Hide(); break; case "back": Show(); break;
+            case "drag": { double w = _cap!.Pic.ActualWidth, h = _cap.Pic.ActualHeight; _cap.Pic.Down(new(P(a[2]) * w, P(a[3]) * h)); for (int i = 1; i <= 8; i++) _cap.Pic.Drag(new((P(a[2]) + (P(a[4]) - P(a[2])) * i / 8) * w, (P(a[3]) + (P(a[5]) - P(a[3])) * i / 8) * h), false); _cap.Pic.Up(); break; } case "ask": _ = Dispatcher.BeginInvoke(() => Page.Ask(this, d, _short!)); break; case "keyask": _ = Dispatcher.BeginInvoke(() => _short!.Ask(this, 0, () => { })); break; case "hide": Hide(); break; case "close": Close(); W($"visible={IsVisible} tray={_tray!.State}"); break; case "quit": Quit(); break; case "back": Show(); break;
             case "icons": { foreach (var (n, b) in new[] { ("rec", Tray.Whole(true, 64)), ("replay", Tray.Whole(false, 64)), ("plain", Tray.Whole(null, 64)), ("rec32", Tray.Whole(true, 32)), ("replay32", Tray.Whole(false, 32)), ("orec", Tray.Small(true)), ("oreplay", Tray.Small(false)) }) { var en = new System.Windows.Media.Imaging.PngBitmapEncoder(); en.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(b)); using var f = File.Create(Path.Combine(a[2], n + ".png")); en.Save(f); } W("icons ok"); break; }
             case "perf": { var me = System.Diagnostics.Process.GetCurrentProcess(); double c0 = me.TotalProcessorTime.TotalSeconds; await Task.Delay(5000); me.Refresh(); W($"cpu {N((me.TotalProcessorTime.TotalSeconds - c0) / 5 * 100)}% of a core, memory {me.WorkingSet64 / 1000000} MB"); break; }
         }

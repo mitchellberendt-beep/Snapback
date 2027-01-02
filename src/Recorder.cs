@@ -38,7 +38,7 @@ public sealed class Recorder
         try
         {
             if (Fake == "none") Ok(unchecked((int)0x80070490)); if (Fake == "blocked") Ok(unchecked((int)0x80070005)); if (Fake == "busy") Ok(unchecked((int)0x8889000A)); if (Denied()) throw new Bad(Trouble.Blocked);
-            var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); en = e; IMMDevice d;
+            var e = (IMMDeviceEnumerator)Snapback.Capture.SoundDevices.New(); en = e; IMMDevice d;
             if (_id.Length == 0) Ok(e.GetDefaultAudioEndpoint(1, 0, out d), Trouble.NoMic); else { if (e.GetDevice(_id, out d) < 0 || d.GetState(out int st) < 0 || st != 1) throw new Bad(Trouble.Missing); }
             dev = d; var iid = typeof(IAudioClient).GUID; Ok(d.Activate(ref iid, 23, 0, out var o)); c = (IAudioClient)o;
             var w = new WaveFormat { Tag = 1, Channels = 2, Rate = Hz, Bytes = Hz * Frame, Align = Frame, Bits = 16 };
@@ -94,10 +94,10 @@ public sealed class Recorder
     {
         var l = new List<(string, string)>(); if (Fake == "none") return l;
         IMMDeviceEnumerator? e0 = null; IMMDeviceCollection? c0 = null;
-        try { var e = e0 = (IMMDeviceEnumerator)new MMDeviceEnumerator(); if (e.EnumAudioEndpoints(1, 1, out var c) < 0) return l; c0 = c; c.GetCount(out uint n); for (uint i = 0; i < n; i++) if (c.Item(i, out var d) >= 0) { if (d.GetId(out var id) >= 0) l.Add((id, Name(d))); Free(d); } } catch (Exception e) { Log.Write("microphones: " + e.Message); } finally { Free(c0, e0); }
+        try { var e = e0 = (IMMDeviceEnumerator)Snapback.Capture.SoundDevices.New(); if (e.EnumAudioEndpoints(1, 1, out var c) < 0) return l; c0 = c; c.GetCount(out uint n); for (uint i = 0; i < n; i++) if (c.Item(i, out var d) >= 0) { if (d.GetId(out var id) >= 0) l.Add((id, Name(d))); Free(d); } } catch (Exception e) { Log.Write("microphones: " + e.Message); } finally { Free(c0, e0); }
         return l;
     }
-    public static string? Default() { IMMDeviceEnumerator? e = null; IMMDevice? d = null; try { e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); return Fake != "none" && e.GetDefaultAudioEndpoint(1, 0, out d) >= 0 ? Name(d) : null; } catch { return null; } finally { Free(d, e); } }
+    public static string? Default() { IMMDeviceEnumerator? e = null; IMMDevice? d = null; try { e = (IMMDeviceEnumerator)Snapback.Capture.SoundDevices.New(); return Fake != "none" && e.GetDefaultAudioEndpoint(1, 0, out d) >= 0 ? Name(d) : null; } catch { return null; } finally { Free(d, e); } }
     static string Name(IMMDevice d)
     {
         var k = new Key { Id = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), Pid = 14 }; if (d.OpenPropertyStore(0, out var s) < 0 || s.GetValue(ref k, out var v) < 0) return "Microphone";
@@ -114,7 +114,6 @@ public sealed class Recorder
     [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Key { public Guid Id; public int Pid; }
     [StructLayout(LayoutKind.Sequential)] struct Variant { public short Type, R1, R2, R3; public nint A, B; }
     [DllImport("ole32")] static extern int PropVariantClear(ref Variant v);
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator;
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMMDeviceEnumerator { [PreserveSig] int EnumAudioEndpoints(int flow, int states, out IMMDeviceCollection l); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice d); [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice d); }
     [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMMDeviceCollection { [PreserveSig] int GetCount(out uint n); [PreserveSig] int Item(uint i, out IMMDevice d); }
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMMDevice { [PreserveSig] int Activate(ref Guid iid, int ctx, nint p, [MarshalAs(UnmanagedType.IUnknown)] out object o); [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore s); [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); [PreserveSig] int GetState(out int s); }

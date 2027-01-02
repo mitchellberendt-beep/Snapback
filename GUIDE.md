@@ -3,7 +3,8 @@
 ## Getting started
 - **Help**, at the top, has the tour, these instructions and updates.
 - Your clips folder is in **Settings**, the gear at the top right.
-- **View** is for watching and sorting clips, **Edit** is for cutting them. If you only want one of them, see **Show only View or only Edit** below.
+- **View** is for watching and sorting clips, **Edit** is for cutting them and **Capture** is for recording your games. If you don't need all three, see **Hide a tab you don't use** below.
+- **Colors…** in Settings changes the look: dark and light themes, or your own colors.
 
 ## Make it your video player (once)
 1. Open Snapback and click the gear, top right.
@@ -95,6 +96,41 @@
 - Edits you never saved as a file are still kept under **Open recent project**.
 - A project remembers where your clips are. It doesn't contain them, so keep the clips.
 
+## Capture: save and record your games
+Everything here stays on this PC. Nothing is sent anywhere.
+
+**Instant replay**
+- Turn on **Instant replay** at the bottom left of the **Capture** tab. Snapback then keeps the last few minutes in memory, also when its window is closed. What you don't save is deleted.
+- Press a shortcut to save the last moments: **Ctrl+Shift+F9** for 30 seconds, **Ctrl+Shift+F10** for 1 minute and **Ctrl+Shift+F11** for 3 minutes. Click a length or a shortcut in the tab to change it. Yellow means another program already uses those keys.
+- It records your whole screen and your microphone, so messages and anything else on screen can end up in a clip. Mute the microphone in the **Audio Mixer** if you don't want it.
+
+**Recording**
+- **Start recording**, or **Ctrl+Shift+F12**, records until you stop it. Replay pauses while you record and comes back on afterwards.
+- Clips and recordings go to your clips folder, or to the game's own folder there if it has one, and show up in **View** straight away.
+
+**While Snapback is closed**
+- With replay or a recording on, closing the window keeps Snapback running by the clock. A **red dot** on its icon means it is recording. A **blue arrow** means replay is on.
+- Right-click that icon to save, stop or quit.
+
+**What is recorded**
+- **Display** is your whole screen. Click it to pick another monitor or only the game's window, and to show or hide the mouse pointer.
+- **+ Add** puts a webcam or capture card on top. Drag it on the picture, resize it at the corners, or click **Full screen**. **Fit** shows all of it and **Fill** leaves no empty edges. When a device sends no picture, you see the layer behind it.
+- Lower layers in the list are in front.
+- **Scenes** are different setups, such as one with your webcam and one without. Right-click a scene to rename, copy or delete it.
+
+**Audio Mixer and sound tracks**
+- Each app that makes sound gets its own row. Snapback suggests a track. Click **Confirm** once, or pick another track, and it remembers the app, whichever game you play.
+- An app it isn't sure about goes only into the **Full Mix** until you confirm it.
+- The slider goes from -30 to +20 dB. It changes the recording, not what you hear. The speaker button mutes an app in the recording.
+- In the meters, green is fine, yellow is loud and red is nearly too loud. If the light at the end comes on, the sound was cut off, so turn that slider down.
+- The tracks are in the saved clip with the same names and order. Track 1 is always the **Full Mix**.
+- Voice chat inside a game can't be separated from the game, because both come out of the same program.
+
+**Quality and your PC**
+- **High** is the default. **Performance** makes smaller files, and **Near-lossless** makes much bigger ones.
+- Snapback uses the video chip on an NVIDIA, AMD or Intel graphics card. It was only tested on NVIDIA. Without one, the processor does the work, and that can slow down a game.
+- A sound track for each app needs Windows 11, or Windows 10 version 2004 or later. On older versions, all PC sound goes on one track and your microphone on another.
+
 ## Separate voice, game and chat in OBS
 Snapback can only switch or change your voice, the game and chat separately if the clip was **recorded with each on its own audio track**. A clip with one track has everything mixed together, and that can't be undone afterwards. You set it up once, in OBS.
 
@@ -117,10 +153,10 @@ Snapback can only switch or change your voice, the game and chat separately if t
 **4. Check it**
 - Record a few seconds, open the clip in Snapback and look under the video. There should be a button for each track. Right-click one to name it.
 
-## Show only View or only Edit
-- If you only watch clips, or only edit them, you can switch the other tab off. Right-click **View** or **Edit** at the top, or use **Tabs** in the **File** menu or **Tabs to show** in **Settings**.
-- To bring it back, click **+ View** or **+ Edit**, right where the tab was.
-- One of the two is always on. Nothing is deleted: your clips, tags and projects stay as they are.
+## Hide a tab you don't use
+- You can switch off **View**, **Edit** or **Capture**. Right-click the tab at the top, or use **Tabs** in the **File** menu or **Tabs to show** in **Settings**.
+- To bring one back, click the **+** button beside the tabs, or use the same menu.
+- One of the three is always on. Nothing is deleted: your clips, tags and projects stay as they are.
 - With View off, a clip you open goes straight to the timeline. Finished renders still open in **Final preview**.
 - With Edit off, opening a Snapback project turns Edit back on.
 
