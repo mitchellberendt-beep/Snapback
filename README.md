@@ -12,13 +12,14 @@ No account, no ads, no watermark. Your clips stay on your PC.
 
 ## Your new default video player
 
-Snapback is made to replace your default video player. Open Settings with the gear at the top right, click **Make this my video player…**, then choose Snapback for **.mp4** and your other videos. Now double-clicking a video opens it in Snapback.
+Snapback is made to replace your default video player. It offers this once when you start using it: say yes, then choose Snapback for **.mp4** in the Windows page that opens. Now double-clicking a video opens it in Snapback. You can also do this later with **Make this my video player…** in Settings.
 
 <img src="docs/media/snapback-default-player-v2.gif" width="720" alt="A double-clicked video opening in Snapback">
 
 ## View
 - **Peek first:** rest your mouse on a clip for a small player, then slide along its time bar.
 - **Zoom in:** hold **Ctrl** and turn the mouse wheel. Your clip itself doesn't change.
+- **Play and pause:** **Space** plays or pauses, whatever button you clicked last.
 - **Switch sound tracks:** turn your voice, the game and chat on or off, if the clip was [recorded with separate tracks](GUIDE.md#separate-voice-game-and-chat-in-obs).
 - **Save a piece:** mark a start and end, then save it as an MP3, a GIF, a Discord clip or a lossless trim.
 - **Quick actions:** star, rename, move, screenshot, copy for Discord or delete, right under the video.
@@ -48,21 +49,23 @@ Record your games without a second app.
 - **Webcams and capture cards:** put them on top of your game at any size, up to full screen. Turn one off when another program needs it, and it keeps its place.
 - **Scenes:** keep different setups, such as one with your webcam and one without.
 - **Quality:** Performance, Balanced, High, Near-lossless or your own settings.
-- **Runs in the background:** close the window and replay keeps going. The icon by the clock shows what is on.
+- **Runs in the background:** close the window and replay keeps going. The icon by the clock shows what is on, and you can change the color of its replay and recording signs.
 
 You pick what is recorded: your whole screen, or only the game's window. Nothing is sent anywhere.
 
 ## Audio Mixer
-- **A track for each app:** Snapback suggests one for your game, voice chat, music and microphone. You add each app once, and it remembers.
+- **A track for each app:** Snapback suggests one for your game, voice chat, music and microphone. You add each app once, and it remembers. Only the sounds you add are recorded.
 - **Warns you about a silent game:** if the game you're playing makes sound that isn't recorded, a yellow bar lets you add it with one click.
-- **Tidy list:** hide the detected sounds once you're set up. Browsers and launchers are kept apart.
+- **Easy to read:** games Snapback knows show their own icon. Browsers and launchers are kept apart, and you can hide the detected sounds once you're set up.
 - **Sliders and meters:** make an app louder or quieter in the recording without changing what you hear. Green is fine, yellow is loud, red is nearly too loud.
 - **Named tracks:** the tracks arrive in View and Edit with the same names, ready to switch on or off.
 
 Voice chat built into a game can't be split from the game's own sound. Discord and other separate apps can.
 
 ## Edit
-- **Cut:** split, trim and move pieces on a real timeline. Ctrl+click or Shift+click to change several at once. Your original clips never change.
+- **Cut:** split, trim and move pieces on a real timeline. Your original clips never change.
+- **Change several at once:** **Ctrl+click** picks pieces one by one, and **Shift+click** picks everything in between.
+- **Zoom the timeline:** it stays on the playhead, so you don't lose your place.
 - **Highlight a part:** drag across any part to loop it, cut it out, slow it down or render only that.
 - **Speed:** hold **Ctrl** and drag the edge of a clip, or add a slow motion replay.
 - **Fades and opacity:** drag the dots at a clip's corners.
